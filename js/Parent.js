@@ -450,6 +450,8 @@
   async function init() {
     try {
       client = window.StoryBridge.getClient();
+      $("sign-in").disabled = false;
+      $("auth-script-status").classList.add("hidden");
       var result = await client.auth.getSession();
       if (result.error) throw result.error;
       if (result.data.session) {

@@ -34,7 +34,8 @@
         <label class="field-label" for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
         <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
-        <button class="button button-primary button-wide" id="sign-in" type="submit">Sign in</button>
+        <button class="button button-primary button-wide" id="sign-in" type="submit" disabled>Sign in</button>
+        <p class="tiny-note" id="auth-script-status">Secure sign-in is loading. If this message stays visible, refresh later or contact the site owner.</p>
       </form>
       <p class="tiny-note">Parent accounts are created by the site owner. The child joins through a private story link—no child account needed.</p>
     </section>
