@@ -1,0 +1,50 @@
+# StoryBridge
+
+StoryBridge is an adventure-story website with separate parent and child pages. Responsive layouts adapt to laptop, tablet, and phone viewports instead of scaling a fixed-size canvas. Scrollbar indicators are hidden, while scrolling remains available when content is taller than the screen. The parent studio requires Supabase Auth; a child joins through a private, unguessable story link. Child pages never show a link to the parent studio. Database row-level security protects parent sessions, and child RPC functions only expose the story fields required by the session.
+
+The Parent Studio uses OpenAI to generate the initial six-chapter adventure and adapt the next chapter to each choice. The parent can choose whether the hero is illustrated as a girl or boy; this also guides story pronouns. AI requests run in a Supabase Edge Function; the OpenAI API key is never sent to the browser.
+
+## Set up Supabase
+
+1. Create a Supabase project and enable Email authentication.
+2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor to add AI story storage, server-timed pacing, the hero illustration selection, and disable the older direct-choice RPC. Reapply it after schema updates; its changes are safe to run again.
+3. `js/config.js` contains the project's URL and public publishable key. The key is intended for browser use; never put a `service_role` or secret key in this website.
+4. Public sign-ups are disabled for the connected project. In Supabase Authentication, add/invite the parent's account from the project dashboard. The app intentionally has no public account-creation form, so a child cannot create their own parent login.
+5. Serve this folder from a static web host or local HTTP server. The Supabase client requires `http://` or `https://`; opening the HTML files directly with `file://` will not work. Add the deployed site URL to Supabase Auth's allowed redirect URLs.
+6. Open `/parent.html` and sign in with the adult account. Create an adventure and send its private link to the iPad. Keep that link private; anyone with the link can join that one adventure.
+
+`index.html` is the welcome page, `parent.html` is the authenticated adult studio, and `story.html?token=...` is the child-only session page. The child URL is a bearer link: anyone who has it can access that one adventure, but cannot access parent accounts or other sessions.
+
+## Session pacing
+
+Each of the six story moments has a collaborative activity, and its next choice unlocks after five minutes of active timer time. Pausing stops the timer. The server measures elapsed time and enforces the gate; the browser also disables choices until they unlock. The final moment remains available until the full 30-minute timer expires.
+
+## Set up AI generation
+
+1. Create an OpenAI API key in your OpenAI account and make sure API billing is enabled. Story concepts, hero names, scenes, activities, choices, and illustration prompts are sent to OpenAI; avoid entering personal or sensitive information. Each create or update generates six chapter images, and each choice generates one more. Image generation adds usage charges, so check current image-model pricing, monitor usage, and configure any available spending limits.
+2. In the Supabase Dashboard, open **Edge Functions → Secrets** and add `OPENAI_API_KEY`. Optionally add `OPENAI_MODEL` (defaults to `gpt-4o-mini`) and `OPENAI_IMAGE_MODEL` (defaults to `gpt-image-2.5-flare`). Never put these values in `js/config.js`, the website, or a chat message.
+3. Before deploying the Edge Function, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor. Reapply it if you ran an earlier version; it safely updates the functions and creates the public-read `story-art` Storage bucket. Image URLs use unguessable paths and the bucket does not allow public listing. GPT Image access may require OpenAI organization verification.
+4. Install the Supabase CLI. On Windows, first install [Scoop](https://scoop.sh) if needed, then run:
+
+   ```powershell
+   scoop bucket add supabase https://github.com/supabase/scoop-bucket.git
+   scoop install supabase
+   ```
+
+   Then open a terminal in this project folder and connect/deploy:
+
+   ```powershell
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase functions deploy story-ai
+   ```
+
+   [`supabase/config.toml`](supabase/config.toml) disables the platform JWT check because the child uses a private link instead of an account. The function verifies parent sign-in itself for story creation and validates the private child link for chapter updates. Supabase supplies its service-role key to the function; it is not exposed to the site.
+5. The parent’s **Create Linked Adventure** and **Update Story** actions generate six chapters and six new illustrations. When a child or parent chooses an option, the function creates the next chapter from the story so far and selected choice, with a matching illustration. Replaced chapter images are removed from Storage.
+   Existing adventures need **Update Story** once to generate their first set of illustrations.
+
+The local website can call the deployed Supabase Edge Function, so you can keep testing the site locally. The current local server is bound to `127.0.0.1`; an iPad cannot reach it until the site is served from a network-accessible address or hosted.
+
+## Run locally
+
+Use the VS Code Live Server extension or another static HTTP server, then open its `/parent.html` address after configuring Supabase. Do not open the files directly with `file://`, and do not expose a server-side service key in the browser.
