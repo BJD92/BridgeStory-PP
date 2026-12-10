@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e141e">
+  <meta name="referrer" content="no-referrer">
+  <title>StoryBridge - Connection Through Imagination</title>
+  <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js" defer></script>
+  <script src="js/story.js" defer></script>
+</head>
+<body class="child-body dark-theme">
+  <header class="topbar child-topbar">
+    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>Connection Through Imagination</small></span></a>
+    <div class="timer" aria-label="Time remaining"><span class="timer-dot" id="timer-dot"></span><strong id="timer-display">30:00</strong><span>left</span></div>
+  </header>
+  <main class="child-main">
+    <section class="child-loading panel" id="child-message">
+      <div class="auth-icon" aria-hidden="true">🧭</div>
+      <h1>Finding your adventure…</h1>
+      <p class="lead">Your grown-up's story is on its way.</p>
+    </section>
+    <section id="child-story" class="hidden">
+      <div class="quest-progress">
+        <span id="chapter-count">CHAPTER 1 OF 6</span>
+        <div class="track" role="progressbar" aria-label="Adventure progress" aria-valuemin="0" aria-valuemax="6" aria-valuenow="1"><span id="child-progress" style="width:16.67%"></span></div>
+        <span>THE QUEST</span>
+      </div>
+      <article class="child-card">
+        <div class="child-illustration">
+          <img class="generated-scene-image hidden" id="child-image" alt="" aria-hidden="true">
+          <span class="illustration-caption" id="child-scene-label">🌙 &nbsp; Moonlit clearing</span>
+          <span class="illustration-cloud" aria-hidden="true">☁️</span>
+          <span class="illustration-bird" aria-hidden="true">✦</span>
+          <span class="hero-emoji" id="child-emoji" aria-hidden="true">🐉</span>
+        </div>
+        <div class="child-story">
+          <div class="chapter-label" id="child-chapter-label">THE FIRST CLUE</div>
+          <h1 id="child-title">The Moonlit Forest</h1>
+          <p class="child-narrative" id="child-narrative"></p>
+          <div class="story-controls">
+            <button type="button" class="button button-outline" id="read-aloud">🔊 &nbsp;Read to me</button>
+            <button type="button" class="button button-outline" id="child-pause">Ⅱ &nbsp;Pause</button>
+          </div>
+          <section class="activity-card" aria-labelledby="activity-title">
+            <h2 id="activity-title">Try This Together</h2>
+            <p id="child-activity"></p>
+          </section>
+          <p class="choice-guidance" id="child-choice-guidance" role="status" aria-live="polite"></p>
+          <div id="child-choice-area" class="child-choices"></div>
+          <div id="ending-area"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

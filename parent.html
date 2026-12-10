@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e141e">
+  <title>StoryBridge - Connection Through Imagination</title>
+  <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js" defer></script>
+  <script src="js/parent.js" defer></script>
+</head>
+<body class="dark-theme">
+  <header class="topbar">
+    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>Connection Through Imagination</small></span></a>
+    <div class="top-actions">
+      <span class="secure-chip"><span aria-hidden="true">🔒</span> Parent-Only</span>
+      <button class="button button-outline hidden" id="reset-fields" type="button" aria-label="Clear story text fields" title="Clear the Story Concept and Child Name for Story fields">Reset</button>
+      <button class="button button-outline hidden" id="sign-out" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <section class="auth-card" id="auth-card" aria-labelledby="auth-title">
+      <div class="auth-icon" aria-hidden="true">🗝️</div>
+      <p class="eyebrow">Just for the grown-ups</p>
+      <h1 id="auth-title">Welcome to the StoryBridge Studio.</h1>
+      <p class="lead">Sign in to build and manage your family's private story sessions.</p>
+      <form id="auth-form">
+        <label class="field-label" for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <label class="field-label" for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
+        <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
+        <button class="button button-primary button-wide" id="sign-in" type="submit">Sign in</button>
+      </form>
+      <p class="tiny-note">Parent accounts are created by the site owner. The child joins through a private story link—no child account needed.</p>
+    </section>
+
+    <section id="studio" class="hidden">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">A little imagination goes a long way</p>
+          <h1>Build a story worth stepping into.</h1>
+          <p class="lead">Shape the adventure here, then share its private link with your young adventurer.</p>
+        </div>
+      </div>
+      <div class="studio-layout">
+        <section class="panel studio-form">
+          <div class="panel-heading">
+          <div><h2>Adventure Studio</h2><p class="subcopy">AI creates the story and chapter illustrations, then adapts them to each choice.</p></div>
+          </div>
+          <form id="adventure-form">
+            <div class="field">
+              <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
+              <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
+              <p class="tiny-note">Story details, hero presentation, and scenes are sent to OpenAI to create text and illustrations. Each create or update generates six images; choices generate another. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid personal or sensitive information.</p>
+            </div>
+            <div class="field-grid">
+              <div><label class="field-label" for="hero-name">Child Name for Story</label><input id="hero-name" maxlength="24" value="Maya" required></div>
+              <div><label class="field-label" for="hero-gender">Illustrate Child As A</label>
+                <select id="hero-gender">
+                  <option value="girl">Girl</option>
+                  <option value="boy">Boy</option>
+                </select>
+              </div>
+              <div class="field-grid-full"><label class="field-label" for="story-tone">Story Feeling</label>
+                <select id="story-tone">
+                  <option value="wonder">Wonder &amp; Magic</option>
+                  <option value="mystery">Gentle Mystery</option>
+                  <option value="funny">Silly &amp; Surprising</option>
+                  <option value="brave">Brave &amp; Bold</option>
+                </select>
+              </div>
+            </div>
+            <div class="duration-card"><div><strong>A 30-minute Adventure</strong><small>Six story moments, each with five active minutes.</small></div><b>~30 min</b></div>
+            <p class="form-message" id="studio-message" role="status" aria-live="polite"></p>
+            <div class="form-actions">
+              <button class="button button-primary" id="create-session" type="submit">✦ &nbsp;Create Linked Adventure</button>
+              <button class="button button-outline" id="update-session" type="button" disabled>Update Story</button>
+            </div>
+          </form>
+          <div class="session-controls hidden" id="session-controls">
+            <div class="session-summary"><span class="live-dot"></span><span id="session-status">Waiting to start</span><strong id="parent-clock">30:00</strong></div>
+            <div class="form-actions">
+              <button class="button button-primary" id="toggle-timer" type="button">Start timer</button>
+              <button class="button button-outline" id="new-session" type="button">New session</button>
+            </div>
+            <div class="share-card">
+              <strong>Private story link</strong>
+              <p>Open this link on your child's device. Keep it private—anyone with the link can join this adventure.</p>
+              <div class="share-row"><input id="share-link" type="text" readonly aria-label="Private story link"><button class="button button-outline" id="copy-link" type="button">Copy link</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="preview-section" aria-label="Child story preview">
+          <div class="preview-head"><h2>Young Adventurer's View</h2><span>Updates as you play</span></div>
+          <article class="storybook">
+            <div class="scene-art"><img class="generated-scene-image hidden" id="preview-image" alt="" aria-hidden="true"><span class="stars" aria-hidden="true">✦ · ✦</span><span class="scene-label" id="preview-label">THE FIRST CLUE</span><span class="storybook-emoji" id="preview-emoji" aria-hidden="true">🐉</span></div>
+            <div class="story-content">
+              <div class="story-meta"><span id="preview-step">CHAPTER 1 OF 6</span><span id="preview-clock">30:00 adventure</span></div>
+              <div class="story-progress"><span id="preview-progress" style="width:16.67%"></span></div>
+              <h3 id="preview-title">The Moonlit Forest</h3>
+              <p class="story-copy" id="preview-copy"></p>
+              <p class="preview-generation-note hidden" id="preview-generation-note"></p>
+              <div class="preview-activity"><strong>Try This Together</strong><p id="preview-activity"></p></div>
+              <p class="choice-guidance preview-guidance" id="preview-guidance" role="status" aria-live="polite"></p>
+              <div class="choice-list" id="preview-choices"></div>
+            </div>
+          </article>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
