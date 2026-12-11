@@ -75,6 +75,18 @@
                   <option value="brave">Brave &amp; Bold</option>
                 </select>
               </div>
+              <div class="field-grid-full">
+                <label class="field-label" for="player-mode">Who is playing?
+                  <select id="player-mode">
+                    <option value="single">One child</option>
+                    <option value="multiple">Multiple children</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="field hidden" id="child-count-field">
+              <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
+              <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
             </div>
             <div class="field">
               <label class="field-label" for="chapter-count-input">Number of chapters<small>For new adventures. Each chapter has three active minutes; updating a story keeps its original count.</small></label>
@@ -95,9 +107,9 @@
               <button class="button button-outline" id="new-session" type="button" title="End the current adventure on your child's screen and prepare a new one.">New session</button>
             </div>
             <div class="share-card">
-              <strong>Private story link</strong>
-              <p>Open this link on your child's device. Keep it private—anyone with the link can join this adventure.</p>
-              <div class="share-row"><input id="share-link" type="text" readonly aria-label="Private story link"><button class="button button-outline" id="copy-link" type="button">Copy link</button></div>
+              <strong>Private child links</strong>
+              <p>Send each child their own link. Everyone sees the same adventure, but only the child whose turn it is can choose.</p>
+              <div id="participant-links"></div>
             </div>
           </div>
         </section>

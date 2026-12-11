@@ -77,9 +77,25 @@
     return Math.max(0, (chapter + 1) * secondsPerChapter - elapsed);
   }
 
-  function canChoose(story) {
-    return Boolean(story && story.started && !story.ended && Number(story.chapter) < chapterCount(story) - 1 &&
+  function activeTurnSlot(story) {
+    if (!story || !Array.isArray(story.turn_order) || !story.turn_order.length) return 0;
+    var position = Number(story.turn_position);
+    if (!Number.isSafeInteger(position) || position < 0 || position >= story.turn_order.length) return 0;
+    return Number(story.turn_order[position]);
+  }
+
+  function canChooseAtCurrentTime(story) {
+    return Boolean(story && story.started && !story.ended &&
+      Number(story.chapter) < chapterCount(story) - 1 &&
       secondsUntilNextChoice(story) === 0);
+  }
+
+  function canChoose(story) {
+    return canChooseAtCurrentTime(story) && story.is_my_turn !== false;
+  }
+
+  function canChooseForSlot(story, slot) {
+    return canChooseAtCurrentTime(story) && activeTurnSlot(story) === slot;
   }
 
   function choiceGateMessage(story) {
@@ -87,6 +103,10 @@
     var count = chapterCount(story);
     var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
     if (chapter === count - 1) return "Enjoy this final story moment. The adventure ends when the timer reaches zero.";
+    if (story.is_my_turn === false) {
+      return "It's " + (story.active_turn_label || ("Child " + (activeTurnSlot(story) + 1))) +
+        "'s turn to choose. Enjoy the story together!";
+    }
     if (story.choice_override) return "Your grown-up unlocked this choice. Choose how the adventure continues.";
     if (!story.started) return "Start the timer to begin this three-minute story moment.";
     var remaining = secondsUntilNextChoice(story);
@@ -236,6 +256,8 @@
     choices: choices,
     defaultConcept: defaultConcept,
     canChoose: canChoose,
+    canChooseForSlot: canChooseForSlot,
+    activeTurnSlot: activeTurnSlot,
     chapterImage: chapterImage,
     choiceGateMessage: choiceGateMessage,
     formatTime: formatTime,

@@ -18,6 +18,16 @@
     $("child-story").classList.add("hidden");
   }
 
+  function applyParticipantTurn(data) {
+    if (!story || !Number.isSafeInteger(story.participant_slot)) return data;
+    data.participant_slot = story.participant_slot;
+    data.participant_label = story.participant_label;
+    data.active_turn_slot = window.StoryBridge.activeTurnSlot(data);
+    data.active_turn_label = "Child " + (data.active_turn_slot + 1);
+    data.is_my_turn = data.participant_slot === data.active_turn_slot;
+    return data;
+  }
+
   function updateChoiceGuidance() {
     if (!story) return;
     $("child-choice-guidance").textContent = busy ?
@@ -122,6 +132,8 @@
         incoming.ended_by_parent !== story.ended_by_parent ||
         incoming.choice_override !== story.choice_override ||
         incoming.chapter_count !== story.chapter_count ||
+        incoming.is_my_turn !== story.is_my_turn ||
+        incoming.active_turn_slot !== story.active_turn_slot ||
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||
@@ -191,7 +203,7 @@
       return false;
     }
     else if (result.data) {
-      story = result.data;
+      story = applyParticipantTurn(result.data);
       render();
       if (!story.paused && !story.ended) startLocalTimer();
       else stopLocalTimer();
@@ -246,7 +258,7 @@
       render();
       return;
     }
-    story = result.data;
+    story = applyParticipantTurn(result.data);
     render();
     window.StoryBridge.toast(story.ended ? "You reached the happy ending!" : "Lovely choice! The adventure continues…");
   }

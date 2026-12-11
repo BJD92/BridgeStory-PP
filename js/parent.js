@@ -6,6 +6,7 @@
   var user = null;
   var currentSession = null;
   var childToken = "";
+  var childParticipants = [];
   var pollTimer = null;
   var localTimer = null;
   var lastTimerSync = 0;
@@ -13,6 +14,23 @@
   var endingSession = false;
   var timerAtZeroSync = false;
   var maximumChapterCount = Math.floor(Number.MAX_SAFE_INTEGER / 180);
+  var maximumParticipants = 20;
+
+  function getParticipantCount() {
+    if ($("player-mode").value === "single") return 1;
+    var count = Number($("child-count-input").value);
+    if (!Number.isSafeInteger(count) || count < 2 || count > maximumParticipants) {
+      throw new Error("Choose a whole number of children between 2 and " + maximumParticipants + ".");
+    }
+    return count;
+  }
+
+  function updateParticipantFields() {
+    var multiple = $("player-mode").value === "multiple";
+    $("child-count-field").classList.toggle("hidden", !multiple);
+    $("child-count-input").disabled = !multiple;
+    $("child-count-input").required = multiple;
+  }
 
   function getChapterCount() {
     var count = Number($("chapter-count-input").value);
@@ -49,7 +67,7 @@
     $("sign-out").classList.toggle("hidden", !isAuthenticated);
   }
 
-  function storyValues(chapterCount) {
+  function storyValues(chapterCount, participantCount) {
     var count = chapterCount === undefined ? getChapterCount() : chapterCount;
     return {
       hero: $("hero-name").value.trim() || "Young hero",
@@ -57,6 +75,7 @@
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       tone: $("story-tone").value,
       chapter_count: count,
+      participant_count: participantCount === undefined ? getParticipantCount() : participantCount,
       chapter: 0,
       last_choice_index: null,
       started: false,
@@ -179,14 +198,50 @@
   }
 
   function updatePreviewGuidance(story) {
+    var previewOwnsTurn = window.StoryBridge.canChooseForSlot(story, 0);
+    var turnMessage = Number(story.participant_count) > 1 &&
+      Number(story.chapter) < window.StoryBridge.chapterCount(story) - 1 &&
+      window.StoryBridge.activeTurnSlot(story) !== 0 ?
+      "It's Child " + (window.StoryBridge.activeTurnSlot(story) + 1) + "'s turn. Everyone can enjoy the story together." :
+      window.StoryBridge.choiceGateMessage(story);
     $("preview-guidance").textContent = choiceBusy ?
       "AI is creating the next story moment and illustration..." :
       timerAtZeroSync ? "Checking the adventure timer..." :
       story.isDraft ? "Update Story to save this draft before making choices." :
-      window.StoryBridge.choiceGateMessage(story);
-    var canChoose = window.StoryBridge.canChoose(story);
+      turnMessage;
     $("preview-choices").querySelectorAll("button").forEach(function (button) {
-      button.disabled = choiceBusy || timerAtZeroSync || story.isDraft || !canChoose;
+      button.disabled = choiceBusy || timerAtZeroSync || story.isDraft || !previewOwnsTurn;
+    });
+  }
+
+  function renderParticipantLinks(sessionId) {
+    var container = $("participant-links");
+    if (container.dataset.sessionId === sessionId) return;
+    container.dataset.sessionId = sessionId;
+    container.replaceChildren();
+    childParticipants.forEach(function (participant) {
+      var row = document.createElement("div");
+      row.className = "share-row";
+      var link = document.createElement("input");
+      link.type = "text";
+      link.readOnly = true;
+      link.value = new URL("story.html?token=" + encodeURIComponent(participant.token), window.location.href).href;
+      link.setAttribute("aria-label", participant.label + " private story link");
+      var copy = document.createElement("button");
+      copy.className = "button button-outline";
+      copy.type = "button";
+      copy.textContent = "Copy " + participant.label + " link";
+      copy.addEventListener("click", async function () {
+        try {
+          await navigator.clipboard.writeText(link.value);
+          window.StoryBridge.toast(participant.label + "'s private link copied.");
+        } catch (error) {
+          link.select();
+          setMessage("studio-message", "Copy wasn't available. " + participant.label + "'s link is selected so you can copy it.");
+        }
+      });
+      row.append(link, copy);
+      container.appendChild(row);
     });
   }
 
@@ -195,10 +250,13 @@
     $("session-controls").classList.remove("hidden");
     $("update-session").disabled = false;
     $("create-session").textContent = "✦  Create Another Linked Adventure";
-    $("share-link").value = childToken ? new URL("story.html?token=" + encodeURIComponent(childToken), window.location.href).href : "";
-    $("session-status").textContent = story.ended ?
+    renderParticipantLinks(story.id);
+    var turnLabel = Number(story.participant_count) > 1 && !story.ended &&
+      Number(story.chapter) < window.StoryBridge.chapterCount(story) - 1 ?
+      " · Child " + (window.StoryBridge.activeTurnSlot(story) + 1) + "'s turn" : "";
+    $("session-status").textContent = (story.ended ?
       (story.ended_by_parent ? "Ended by parent" : "Adventure complete") :
-      story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin";
+      story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin") + turnLabel;
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("toggle-timer").textContent = story.ended ?
       (story.ended_by_parent ? "Adventure ended" : "Adventure complete") :
@@ -333,7 +391,8 @@
   }
 
   async function selectPreviewChoice(choiceIndex) {
-    if (choiceBusy || endingSession || timerAtZeroSync || !window.StoryBridge.canChoose(currentSession)) return;
+    if (choiceBusy || endingSession || timerAtZeroSync ||
+        !window.StoryBridge.canChooseForSlot(currentSession, 0)) return;
     if (!childToken) {
       setMessage("studio-message", "Create a linked adventure to enable preview choices.");
       return;
@@ -347,7 +406,7 @@
       choiceBusy = false;
       return;
     }
-    if (!timerSaved || !window.StoryBridge.canChoose(currentSession)) {
+    if (!timerSaved || !window.StoryBridge.canChooseForSlot(currentSession, 0)) {
       choiceBusy = false;
       showSession(currentSession);
       return;
@@ -396,16 +455,24 @@
       sessionId = window.StoryBridge.makeUuid();
       setMessage("studio-message", "Creating your first story moment and illustration with AI. This may take a minute.");
       generatedStory = await generateStory(values, sessionId);
-      var token = window.StoryBridge.makeToken();
+      var participants = [];
+      for (var slot = 0; slot < values.participant_count; slot += 1) {
+        participants.push({
+          label: "Child " + (slot + 1),
+          token: window.StoryBridge.makeToken()
+        });
+        participants[slot].child_token_hash = await window.StoryBridge.hashToken(participants[slot].token);
+      }
       var result = await client.from("adventure_sessions").insert({
         id: sessionId,
         parent_id: user.id,
-        child_token_hash: await window.StoryBridge.hashToken(token),
+        child_token_hash: participants[0].child_token_hash,
         hero: values.hero,
         hero_gender: values.hero_gender,
         concept: values.concept,
         tone: values.tone,
         chapter_count: values.chapter_count,
+        participant_count: values.participant_count,
         generated_story: generatedStory,
         chapter: 0,
         last_choice_index: null,
@@ -415,10 +482,21 @@
         ended: false
       }).select("*").single();
       if (result.error) throw result.error;
-      childToken = token;
-      showSession(result.data);
+      var participantSetup = await client.rpc("parent_create_adventure_participants", {
+        p_session_id: sessionId,
+        p_participants: participants.map(function (participant) {
+          return { label: participant.label, child_token_hash: participant.child_token_hash };
+        })
+      });
+      if (participantSetup.error) throw participantSetup.error;
+      if (!participantSetup.data) throw new Error("The server returned no participant links.");
+      childParticipants = participants.map(function (participant, index) {
+        return { label: participant.label, token: participant.token, slot: index };
+      });
+      childToken = childParticipants[0].token;
+      showSession(participantSetup.data);
       stopLocalTimer();
-      setMessage("studio-message", "Your " + values.chapter_count + "-chapter private adventure link is ready to share.", true);
+      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each child their private link.", true);
     } catch (error) {
       var message = error.message || "Couldn't create the session.";
       if (generatedStory) {
@@ -444,7 +522,7 @@
     var values;
     var previousImagePaths = imagePaths(currentSession.generated_story);
     try {
-      values = storyValues(currentSession.chapter_count);
+      values = storyValues(currentSession.chapter_count, currentSession.participant_count);
       setMessage("studio-message", "Generating the first story moment and illustration for the revised adventure. This may take a minute.");
       var generatedStory = await generateStory(values, currentSession.id);
       if (endingSession || !currentSession || currentSession.id !== sessionId || currentSession.ended_by_parent) {
@@ -550,6 +628,9 @@
       endingSession = false;
     }
     childToken = "";
+    childParticipants = [];
+    $("participant-links").replaceChildren();
+    delete $("participant-links").dataset.sessionId;
     currentSession = null;
     choiceBusy = false;
     stopLocalTimer();
@@ -627,15 +708,6 @@
     setMessage("studio-message", "");
     window.StoryBridge.toast("Story Concept and Child Name for Story fields cleared. The saved adventure is unchanged.");
   });
-  $("copy-link").addEventListener("click", async function () {
-    try {
-      await navigator.clipboard.writeText($("share-link").value);
-      window.StoryBridge.toast("Private link copied.");
-    } catch (error) {
-      $("share-link").select();
-      setMessage("studio-message", "Copy wasn't available. The link is selected so you can copy it.");
-    }
-  });
   $("sign-out").addEventListener("click", async function () {
     var result = await client.auth.signOut();
     if (result.error) setMessage("auth-message", result.error.message);
@@ -653,7 +725,9 @@
   $("story-tone").addEventListener("change", function () {
     previewDraft();
   });
+  $("player-mode").addEventListener("change", updateParticipantFields);
   $("chapter-count-input").addEventListener("input", updateDuration);
+  updateParticipantFields();
   updateDuration();
   init();
 }());
