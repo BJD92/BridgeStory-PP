@@ -109,6 +109,7 @@
 
       var timerModeChanged = incoming.paused !== story.paused || incoming.started !== story.started;
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
+        incoming.choice_override !== story.choice_override ||
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||

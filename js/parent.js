@@ -169,6 +169,12 @@
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("toggle-timer").textContent = story.ended ? "Adventure complete" : story.paused ? (story.started ? "Resume timer" : "Start timer") : "Pause timer";
     $("toggle-timer").disabled = Boolean(story.ended || timerAtZeroSync);
+    $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
+    $("unlock-choice").title = story.started ?
+      "Unlock the current choice once without changing the timer." :
+      "Start the timer before unlocking an early choice.";
+    $("unlock-choice").disabled = Boolean(!story.started || story.ended || Number(story.chapter) >= 5 ||
+      story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
     $("preview-generation-note").textContent = "";
     $("preview-generation-note").classList.add("hidden");
     showPreview(story);
@@ -415,6 +421,37 @@
     await saveTimer();
   }
 
+  async function unlockNextChoice() {
+    if (!currentSession || !currentSession.started || currentSession.ended || Number(currentSession.chapter) >= 5 ||
+        currentSession.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(currentSession)) return;
+    var sessionId = currentSession.id;
+    $("unlock-choice").disabled = true;
+    setMessage("studio-message", "Unlocking the next choice...");
+    try {
+      var result = await client.rpc("parent_unlock_next_choice", {
+        p_session_id: sessionId
+      });
+      if (result.error) throw result.error;
+      if (!result.data) throw new Error("The server returned no updated adventure.");
+      if (!currentSession || currentSession.id !== sessionId) return;
+      var localRemaining = currentSession.remaining_seconds;
+      currentSession = result.data;
+      var syncedRemaining = Number(currentSession.remaining_seconds);
+      if (!currentSession.paused && !currentSession.ended && Number.isFinite(syncedRemaining)) {
+        currentSession.remaining_seconds = Math.min(localRemaining, syncedRemaining);
+      }
+      timerAtZeroSync = false;
+      showSession(currentSession);
+      tickLocalTimer();
+      setMessage("studio-message", "The next choice is unlocked.", true);
+    } catch (error) {
+      if (currentSession && currentSession.id === sessionId) {
+        showSession(currentSession);
+        setMessage("studio-message", "Couldn't unlock the next choice: " + error.message);
+      }
+    }
+  }
+
   function startNewSession() {
     childToken = "";
     currentSession = null;
@@ -479,6 +516,7 @@
   $("adventure-form").addEventListener("submit", createSession);
   $("update-session").addEventListener("click", updateAdventure);
   $("toggle-timer").addEventListener("click", toggleTimer);
+  $("unlock-choice").addEventListener("click", unlockNextChoice);
   $("new-session").addEventListener("click", startNewSession);
   $("reset-fields").addEventListener("click", function () {
     $("concept").value = "";

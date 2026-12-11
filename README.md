@@ -7,7 +7,7 @@ The Parent Studio uses OpenAI to generate the initial six-chapter adventure and 
 ## Set up Supabase
 
 1. Create a Supabase project and enable Email authentication.
-2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor to add AI story storage, server-timed pacing, the hero illustration selection, and disable the older direct-choice RPC. Reapply it after schema updates; its changes are safe to run again.
+2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor to add AI story storage, server-timed pacing, hero illustration selection, and the parent choice override, and disable the older direct-choice RPC. Reapply it after schema updates; its changes are safe to run again.
 3. `js/config.js` contains the project's URL and public publishable key. The key is intended for browser use; never put a `service_role` or secret key in this website.
 4. Public sign-ups are disabled for the connected project. In Supabase Authentication, add/invite the parent's account from the project dashboard. The app intentionally has no public account-creation form, so a child cannot create their own parent login.
 5. Serve this folder from a static web host or local HTTP server. The Supabase client requires `http://` or `https://`; opening the HTML files directly with `file://` will not work. Add the deployed site URL to Supabase Auth's allowed redirect URLs.
@@ -17,7 +17,7 @@ The Parent Studio uses OpenAI to generate the initial six-chapter adventure and 
 
 ## Session pacing
 
-Each of the six story moments has a collaborative activity, and its next choice unlocks after five minutes of active timer time. Pausing stops the timer. The server measures elapsed time and enforces the gate; the browser also disables choices until they unlock. The final moment remains available until the full 30-minute timer expires.
+Each of the six story moments has a collaborative activity, and its next choice unlocks after five minutes of active timer time. Pausing stops the timer. The server measures elapsed time and enforces the gate; the browser also disables choices until they unlock. The parent can unlock the current choice once without changing the timer. The final moment remains available until the full 30-minute timer expires.
 
 ## Set up AI generation
 
@@ -40,7 +40,7 @@ Each of the six story moments has a collaborative activity, and its next choice 
    ```
 
    [`supabase/config.toml`](supabase/config.toml) disables the platform JWT check because the child uses a private link instead of an account. The function verifies parent sign-in itself for story creation and validates the private child link for chapter updates. Supabase supplies its service-role key to the function; it is not exposed to the site.
-5. The parent’s **Create Linked Adventure** and **Update Story** actions generate six chapters and six new illustrations. When a child or parent chooses an option, the function creates the next chapter from the story so far and selected choice, with a matching illustration. Replaced chapter images are removed from Storage.
+5. The parent’s **Create Linked Adventure** and **Update Story** actions generate six chapters and six new illustrations. When a child or parent chooses an option, the function creates the next chapter from the story so far and selected choice, with a matching illustration. Replaced chapter images are removed from Storage. If illustration generation fails, check the Edge Function logs for the OpenAI error code, parameter, and request ID; prompts and story content are not logged.
    Existing adventures need **Update Story** once to generate their first set of illustrations.
 
 The local website can call the deployed Supabase Edge Function, so you can keep testing the site locally. The current local server is bound to `127.0.0.1`; an iPad cannot reach it until the site is served from a network-accessible address or hosted.

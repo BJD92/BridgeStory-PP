@@ -50,6 +50,7 @@
 
   function secondsUntilNextChoice(story) {
     if (!story) return 300;
+    if (story.choice_override) return 0;
     var chapter = Math.max(0, Math.min(5, Number(story.chapter) || 0));
     if (chapter >= 5) return 0;
     var remaining = Number(story.remaining_seconds);
@@ -67,6 +68,7 @@
     if (!story || story.ended) return "";
     var chapter = Math.max(0, Math.min(5, Number(story.chapter) || 0));
     if (chapter === 5) return "Enjoy this final story moment. The adventure ends when the 30-minute timer reaches zero.";
+    if (story.choice_override) return "Your grown-up unlocked this choice. Choose how the adventure continues.";
     if (!story.started) return "Start the timer to begin this five-minute story moment.";
     var remaining = secondsUntilNextChoice(story);
     if (remaining > 0) {
