@@ -32,8 +32,9 @@
 
   function render() {
     if (!story) return;
-    var chapter = Math.max(0, Math.min(5, Number(story.chapter) || 0));
-    var scene = window.StoryBridge.scenes[chapter];
+    var count = window.StoryBridge.chapterCount(story);
+    var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
+    var scene = window.StoryBridge.sceneForChapter(story, chapter);
     $("child-message").classList.add("hidden");
     $("child-story").classList.remove("hidden");
     $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended));
@@ -42,13 +43,14 @@
     $("timer-display").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("timer-caption").textContent = story.ended ? "ended" : story.started ? "left" : "to play";
     $("timer-dot").style.background = story.paused || !story.started ? "#d7ad55" : "#62a77b";
-    $("chapter-count").textContent = "CHAPTER " + (chapter + 1) + " OF 6";
-    $("child-progress").style.width = ((chapter + 1) / 6 * 100) + "%";
+    $("chapter-count").textContent = "CHAPTER " + (chapter + 1) + " OF " + count;
+    $("child-progress").style.width = ((chapter + 1) / count * 100) + "%";
     document.querySelector(".quest-progress .track").setAttribute("aria-valuenow", chapter + 1);
+    document.querySelector(".quest-progress .track").setAttribute("aria-valuemax", count);
     window.StoryBridge.showChapterImage($("child-image"), story, chapter);
     $("child-scene-label").textContent = "🌙  " + scene.place;
     $("child-emoji").textContent = scene.emoji;
-    $("child-chapter-label").textContent = window.StoryBridge.chapterNames[chapter].toUpperCase();
+    $("child-chapter-label").textContent = window.StoryBridge.chapterName(story, chapter).toUpperCase();
     $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
@@ -76,7 +78,7 @@
       updateChoiceGuidance();
       return;
     }
-    if (chapter >= 5) {
+    if (chapter >= count - 1) {
       updateChoiceGuidance();
       return;
     }
@@ -119,6 +121,7 @@
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
         incoming.ended_by_parent !== story.ended_by_parent ||
         incoming.choice_override !== story.choice_override ||
+        incoming.chapter_count !== story.chapter_count ||
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||

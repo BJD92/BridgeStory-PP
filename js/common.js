@@ -33,6 +33,22 @@
     "Invent a little celebration for the forest. Make up a star signal, a thank-you message, or a tiny seated dance, then share what Harlow learned on the journey."
   ];
   var defaultConcept = "A tiny dragon has lost the moonstone that lights up the forest.";
+  var secondsPerChapter = 180;
+
+  function chapterCount(story) {
+    var count = Number(story && story.chapter_count);
+    return Number.isSafeInteger(count) && count > 0 ? count : 6;
+  }
+
+  function chapterName(story, index) {
+    if (index === chapterCount(story) - 1) return "The Happy Ending";
+    return index < chapterNames.length - 1 ? chapterNames[index] : ("Story Moment " + (index + 1));
+  }
+
+  function sceneForChapter(story, index) {
+    if (index === chapterCount(story) - 1) return scenes[scenes.length - 1];
+    return scenes[index % (scenes.length - 1)];
+  }
 
   function getClient() {
     var config = window.STORYBRIDGE_CONFIG || {};
@@ -49,27 +65,30 @@
   }
 
   function secondsUntilNextChoice(story) {
-    if (!story) return 300;
+    if (!story) return secondsPerChapter;
     if (story.choice_override) return 0;
-    var chapter = Math.max(0, Math.min(5, Number(story.chapter) || 0));
-    if (chapter >= 5) return 0;
+    var count = chapterCount(story);
+    var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
+    if (chapter >= count - 1) return 0;
+    var totalSeconds = count * secondsPerChapter;
     var remaining = Number(story.remaining_seconds);
-    if (!Number.isFinite(remaining)) remaining = 1800;
-    var elapsed = 1800 - Math.max(0, Math.min(1800, remaining));
-    return Math.max(0, (chapter + 1) * 300 - elapsed);
+    if (!Number.isFinite(remaining)) remaining = totalSeconds;
+    var elapsed = totalSeconds - Math.max(0, Math.min(totalSeconds, remaining));
+    return Math.max(0, (chapter + 1) * secondsPerChapter - elapsed);
   }
 
   function canChoose(story) {
-    return Boolean(story && story.started && !story.ended && Number(story.chapter) < 5 &&
+    return Boolean(story && story.started && !story.ended && Number(story.chapter) < chapterCount(story) - 1 &&
       secondsUntilNextChoice(story) === 0);
   }
 
   function choiceGateMessage(story) {
     if (!story || story.ended) return "";
-    var chapter = Math.max(0, Math.min(5, Number(story.chapter) || 0));
-    if (chapter === 5) return "Enjoy this final story moment. The adventure ends when the 30-minute timer reaches zero.";
+    var count = chapterCount(story);
+    var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
+    if (chapter === count - 1) return "Enjoy this final story moment. The adventure ends when the timer reaches zero.";
     if (story.choice_override) return "Your grown-up unlocked this choice. Choose how the adventure continues.";
-    if (!story.started) return "Start the timer to begin this five-minute story moment.";
+    if (!story.started) return "Start the timer to begin this three-minute story moment.";
     var remaining = secondsUntilNextChoice(story);
     if (remaining > 0) {
       if (story.paused) return "The timer is paused. Resume it to continue this moment; your next choice unlocks in " + formatTime(remaining) + ".";
@@ -88,7 +107,7 @@
   function chapterImage(story, index) {
     var chapter = generatedChapter(story, index);
     if (!chapter || typeof chapter.image_path !== "string") return "";
-    var pathPattern = /^[0-9a-f]{64}\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/){2}chapter-([1-6])\.jpg$/i;
+    var pathPattern = /^[0-9a-f]{64}\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/){2}chapter-(\d+)\.jpg$/i;
     var match = pathPattern.exec(chapter.image_path);
     var config = window.STORYBRIDGE_CONFIG || {};
     if (!match || Number(match[2]) !== index + 1 || typeof config.supabaseUrl !== "string") return "";
@@ -127,36 +146,38 @@
 
   function chapterTitle(story, index) {
     var chapter = generatedChapter(story, index);
-    if (!chapter || typeof chapter.title !== "string") return scenes[index].title;
+    if (!chapter || typeof chapter.title !== "string") return chapterName(story, index);
     return chapter.title.split(/\s+/).map(function (word) {
       return word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
     }).join(" ");
   }
 
   function chapterChoices(story) {
-    var index = Math.max(0, Math.min(5, Number(story && story.chapter) || 0));
+    var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story && story.chapter) || 0));
     var chapter = generatedChapter(story, index);
     if (chapter && Array.isArray(chapter.choices) && chapter.choices.length === 2) return chapter.choices;
-    return choices[index];
+    return choices[index % choices.length];
   }
 
   function chapterActivity(story) {
-    var index = Math.max(0, Math.min(5, Number(story && story.chapter) || 0));
+    var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story && story.chapter) || 0));
     var generated = generatedChapter(story, index);
     if (generated && typeof generated.activity === "string") return generated.activity;
     var hero = story && story.hero ? story.hero : "the young hero";
-    return chapterActivities[index].replace(/\bHarlow\b/g, hero);
+    var activityIndex = index === chapterCount(story) - 1 ?
+      chapterActivities.length - 1 : index % (chapterActivities.length - 1);
+    return chapterActivities[activityIndex].replace(/\bHarlow\b/g, hero);
   }
 
   function sceneText(story) {
     var hero = story.hero || "Young hero";
     var concept = story.concept || defaultConcept;
     var tone = toneLines[story.tone] ? story.tone : "wonder";
-    var index = Math.max(0, Math.min(5, Number(story.chapter) || 0));
+    var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story.chapter) || 0));
     var choiceIndex = Number.isInteger(story.last_choice_index) ? story.last_choice_index : null;
     var previousChapter = generatedChapter(story, Math.max(0, index - 1));
     var previousChoices = previousChapter && Array.isArray(previousChapter.choices) ?
-      previousChapter.choices : choices[Math.max(0, index - 1)];
+      previousChapter.choices : choices[Math.max(0, index - 1) % choices.length];
     var lead = choiceIndex === null ? "" : hero + " chose to " + previousChoices[choiceIndex].toLowerCase() + ". ";
     var generated = generatedChapter(story, index);
     if (generated && typeof generated.scene === "string") return generated.scene;
@@ -168,7 +189,7 @@
       lead + "Beyond the gate, the moonstone sparkled inside a nest of soft leaves. But a sleepy hedgehog was curled right beside it! Pip whispered that they should be gentle. The fox spotted a trail of leaves leading around the nest, and " + hero + " saw that the moonstone's glow was making the hedgehog's den warm and cozy. " + toneLines[tone][1] + " How can they get the stone safely?",
       lead + "With the moonstone back where it belonged, golden light spread through every branch. The dragon, fox, owl and hedgehog gathered beneath the tallest tree, where the lantern flowers glowed like a new constellation. They celebrated with " + (tone === "funny" ? "a very wobbly dance-off." : "a tiny forest picnic.") + " Pip thanked " + hero + " for listening, noticing clues, and helping everyone work together. " + toneLines[tone][2] + " " + hero + " had made the forest shine again."
     ];
-    return paragraphs[index];
+    return paragraphs[index] || hero + " continued the adventure. " + toneLines[tone][index % toneLines[tone].length];
   }
 
   function makeToken() {
@@ -205,6 +226,9 @@
 
   window.StoryBridge = {
     chapterNames: chapterNames,
+    chapterCount: chapterCount,
+    chapterName: chapterName,
+    sceneForChapter: sceneForChapter,
     chapterActivities: chapterActivities,
     chapterActivity: chapterActivity,
     chapterChoices: chapterChoices,

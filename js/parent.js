@@ -12,6 +12,29 @@
   var choiceBusy = false;
   var endingSession = false;
   var timerAtZeroSync = false;
+  var maximumChapterCount = Math.floor(Number.MAX_SAFE_INTEGER / 180);
+
+  function getChapterCount() {
+    var count = Number($("chapter-count-input").value);
+    if (!Number.isSafeInteger(count) || count < 1 || count > maximumChapterCount) {
+      throw new Error("Choose a positive whole number of chapters within the supported timer range.");
+    }
+    return count;
+  }
+
+  function updateDuration() {
+    var count = Number($("chapter-count-input").value);
+    if (!Number.isSafeInteger(count) || count < 1 || count > maximumChapterCount) {
+      $("duration-title").textContent = "Choose a valid chapter count";
+      $("duration-detail").textContent = "Use a positive whole number.";
+      $("duration-total").textContent = "";
+      return;
+    }
+    var minutes = count * 3;
+    $("duration-title").textContent = "A " + minutes + "-minute Adventure";
+    $("duration-detail").textContent = count + " story moments, each with three active minutes.";
+    $("duration-total").textContent = "~" + minutes + " min";
+  }
 
   function setMessage(id, message, success) {
     var element = $(id);
@@ -26,17 +49,20 @@
     $("sign-out").classList.toggle("hidden", !isAuthenticated);
   }
 
-  function storyValues() {
+  function storyValues(chapterCount) {
+    var count = chapterCount === undefined ? getChapterCount() : chapterCount;
     return {
       hero: $("hero-name").value.trim() || "Young hero",
       hero_gender: $("hero-gender").value,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       tone: $("story-tone").value,
+      chapter_count: count,
       chapter: 0,
       last_choice_index: null,
       started: false,
       paused: true,
-      remaining_seconds: 1800,
+      remaining_seconds: count * 180,
+      choice_override: false,
       timer_updated_at: null,
       ended: false,
       ended_by_parent: false
@@ -51,7 +77,8 @@
         hero: values.hero,
         hero_gender: values.hero_gender,
         concept: values.concept,
-        tone: values.tone
+        tone: values.tone,
+        chapter_count: values.chapter_count
       }
     });
     if (result.error) {
@@ -59,7 +86,7 @@
     }
     if (!result.data || !result.data.generated_story ||
         !Array.isArray(result.data.generated_story.chapters) ||
-        result.data.generated_story.chapters.length !== 6) {
+        result.data.generated_story.chapters.length !== 1) {
       throw new Error("The AI service returned an incomplete adventure. Please try again.");
     }
     return result.data.generated_story;
@@ -73,12 +100,13 @@
   }
 
   async function removeImages(paths, sessionId) {
-    if (!paths.length) return;
-    var result = await client.functions.invoke("story-ai", {
-      body: { action: "cleanup", session_id: sessionId, paths: paths }
-    });
-    if (result.error) {
-      throw new Error("Old illustrations couldn't be removed: " + await edgeErrorMessage(result.error));
+    for (var start = 0; start < paths.length; start += 18) {
+      var result = await client.functions.invoke("story-ai", {
+        body: { action: "cleanup", session_id: sessionId, paths: paths.slice(start, start + 18) }
+      });
+      if (result.error) {
+        throw new Error("Old illustrations couldn't be removed: " + await edgeErrorMessage(result.error));
+      }
     }
   }
 
@@ -117,23 +145,24 @@
   }
 
   function showPreview(story) {
-    var index = Math.max(0, Math.min(5, Number(story.chapter) || 0));
-    var scene = window.StoryBridge.scenes[index];
+    var count = window.StoryBridge.chapterCount(story);
+    var index = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
+    var scene = window.StoryBridge.sceneForChapter(story, index);
     window.StoryBridge.showChapterImage($("preview-image"), story, index);
     $("preview-emoji").textContent = scene.emoji;
-    $("preview-label").textContent = window.StoryBridge.chapterNames[index].toUpperCase();
-    $("preview-step").textContent = "CHAPTER " + (index + 1) + " OF 6";
+    $("preview-label").textContent = window.StoryBridge.chapterName(story, index).toUpperCase();
+    $("preview-step").textContent = "CHAPTER " + (index + 1) + " OF " + count;
     $("preview-title").textContent = window.StoryBridge.chapterTitle(story, index);
     $("preview-copy").textContent = window.StoryBridge.sceneText(story);
     $("preview-activity").textContent = window.StoryBridge.chapterActivity(story);
     $("preview-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds) + " adventure";
-    $("preview-progress").style.width = ((index + 1) / 6 * 100) + "%";
+    $("preview-progress").style.width = ((index + 1) / count * 100) + "%";
     $("preview-choices").replaceChildren();
     if (story.ended) {
-      $("preview-guidance").textContent = "Adventure complete. You shared all six story moments together.";
+      $("preview-guidance").textContent = "Adventure complete. You shared all " + count + " story moments together.";
       return;
     }
-    if (index >= 5) {
+    if (index >= count - 1) {
       updatePreviewGuidance(story);
       return;
     }
@@ -178,9 +207,10 @@
     $("update-session").disabled = Boolean(story.ended_by_parent);
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
     $("unlock-choice").title = story.started ?
-      "Unlock this choice once; the next choice will be due after another five active minutes." :
+      "Unlock this choice once; the next choice will be due after another three active minutes." :
       "Start the timer before unlocking an early choice.";
-    $("unlock-choice").disabled = Boolean(!story.started || story.ended || Number(story.chapter) >= 5 ||
+    $("unlock-choice").disabled = Boolean(!story.started || story.ended ||
+      Number(story.chapter) >= window.StoryBridge.chapterCount(story) - 1 ||
       story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
     $("preview-generation-note").textContent = "";
     $("preview-generation-note").classList.add("hidden");
@@ -364,7 +394,7 @@
     try {
       var values = storyValues();
       sessionId = window.StoryBridge.makeUuid();
-      setMessage("studio-message", "Creating your six-chapter adventure and illustrations with AI. This may take a minute.");
+      setMessage("studio-message", "Creating your first story moment and illustration with AI. This may take a minute.");
       generatedStory = await generateStory(values, sessionId);
       var token = window.StoryBridge.makeToken();
       var result = await client.from("adventure_sessions").insert({
@@ -375,19 +405,20 @@
         hero_gender: values.hero_gender,
         concept: values.concept,
         tone: values.tone,
+        chapter_count: values.chapter_count,
         generated_story: generatedStory,
         chapter: 0,
         last_choice_index: null,
         started: false,
         paused: true,
-        remaining_seconds: 1800,
+        remaining_seconds: values.remaining_seconds,
         ended: false
       }).select("*").single();
       if (result.error) throw result.error;
       childToken = token;
       showSession(result.data);
       stopLocalTimer();
-      setMessage("studio-message", "Your private adventure link is ready to share.", true);
+      setMessage("studio-message", "Your " + values.chapter_count + "-chapter private adventure link is ready to share.", true);
     } catch (error) {
       var message = error.message || "Couldn't create the session.";
       if (generatedStory) {
@@ -410,10 +441,11 @@
     setMessage("studio-message", "");
     $("update-session").disabled = true;
     var sessionId = currentSession.id;
-    var values = storyValues();
+    var values;
     var previousImagePaths = imagePaths(currentSession.generated_story);
     try {
-      setMessage("studio-message", "Generating the revised adventure and illustrations with AI. This may take a minute.");
+      values = storyValues(currentSession.chapter_count);
+      setMessage("studio-message", "Generating the first story moment and illustration for the revised adventure. This may take a minute.");
       var generatedStory = await generateStory(values, currentSession.id);
       if (endingSession || !currentSession || currentSession.id !== sessionId || currentSession.ended_by_parent) {
         await removeImages(imagePaths(generatedStory), sessionId);
@@ -448,7 +480,8 @@
   }
 
   async function unlockNextChoice() {
-    if (!currentSession || !currentSession.started || currentSession.ended || endingSession || Number(currentSession.chapter) >= 5 ||
+    if (!currentSession || !currentSession.started || currentSession.ended || endingSession ||
+        Number(currentSession.chapter) >= window.StoryBridge.chapterCount(currentSession) - 1 ||
         currentSession.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(currentSession)) return;
     var sessionId = currentSession.id;
     $("unlock-choice").disabled = true;
@@ -620,5 +653,7 @@
   $("story-tone").addEventListener("change", function () {
     previewDraft();
   });
+  $("chapter-count-input").addEventListener("input", updateDuration);
+  updateDuration();
   init();
 }());
