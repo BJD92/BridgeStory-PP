@@ -64,6 +64,12 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
 .field-grid-full { grid-column: 1 / -1; }
 .field-grid input, .field-grid select { margin-top: 0; }
+#participant-name-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 0 12px; }
+#participant-name-inputs .participant-entry { grid-template-columns: minmax(0, 1fr) minmax(94px, .8fr); gap: 8px; margin-bottom: 9px; }
+#participant-name-inputs .participant-entry .field { margin-bottom: 0; }
+#participant-name-inputs .field-label { font-size: 10px; margin-bottom: 5px; }
+#participant-name-inputs input, #participant-name-inputs select { height: 40px; padding: 8px 9px; }
+#participant-name-inputs.participant-list-scrollable { max-height: min(32vh, 280px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-right: 5px; }
 #story-tone {
   appearance: none;
   -webkit-appearance: none;
@@ -298,6 +304,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .secure-chip { font-size: 10px; }
   .top-actions .secure-chip { display: none; }
   .field-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #participant-name-inputs .participant-entry { grid-template-columns: minmax(0, 1fr) minmax(94px, .8fr); gap: 8px; }
   .share-row { align-items: stretch; }
   .share-row .button { padding: 8px; font-size: 10px; }
   .quest-progress { gap: 7px; font-size: 8px; }
@@ -316,5 +323,17 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .child-choices { margin-top: 16px; }
   .landing-main { padding-top: 16px; padding-bottom: 20px; }
   .landing-note { margin-top: 18px; }
+}
+@media (max-height: 760px) and (min-width: 721px) {
+  .dark-theme .page-main { padding-top: 14px; padding-bottom: 14px; }
+  .dark-theme .page-heading { margin-bottom: 12px; }
+  .dark-theme .page-heading h1 { font-size: clamp(25px, 2.5vw, 34px); margin-top: 4px; }
+  .studio-form { padding: 16px; }
+  .studio-form .panel-heading { margin-bottom: 12px; }
+  .studio-form .field { margin-bottom: 11px; }
+  .studio-form textarea { min-height: 72px; }
+  .studio-form .tiny-note { margin-top: 8px; font-size: 10px; }
+  .studio-form .field-grid { margin-bottom: 10px; }
+  .studio-form .form-actions { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }

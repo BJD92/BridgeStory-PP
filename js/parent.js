@@ -31,6 +31,7 @@
     var container = $("participant-name-inputs");
     var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
     container.replaceChildren();
+    container.classList.toggle("participant-list-scrollable", Number.isSafeInteger(count) && count > 6);
     $("participant-names-note").textContent = currentSession ?
       "Player names, illustration choices, and links are set for this adventure. Start a new session to change them." :
       count === 1 ? "Enter a name and choose how the child should appear in illustrations." :
@@ -40,7 +41,7 @@
 
     for (var index = 0; index < count; index += 1) {
       var row = document.createElement("div");
-      row.className = "field-grid";
+      row.className = "field-grid participant-entry";
       var nameField = document.createElement("div");
       var nameLabel = document.createElement("label");
       nameLabel.className = "field-label";
