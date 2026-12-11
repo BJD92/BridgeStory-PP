@@ -48,7 +48,9 @@
     $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
-    $("child-pause").textContent = story.ended ? "✓  Complete" : story.paused ? (story.started ? "▶  Resume" : "▶  Start") : "Ⅱ  Pause";
+    $("child-pause").textContent = story.ended ?
+      (story.ended_by_parent ? "Adventure ended" : "✓  Complete") :
+      story.paused ? (story.started ? "▶  Resume" : "▶  Start") : "Ⅱ  Pause";
     $("child-pause").disabled = Boolean(story.ended || busy || timerAtZeroSync);
     $("child-choice-area").replaceChildren();
     $("ending-area").replaceChildren();
@@ -60,9 +62,11 @@
       emoji.setAttribute("aria-hidden", "true");
       emoji.textContent = "🎉";
       var title = document.createElement("h2");
-      title.textContent = "Quest complete!";
+      title.textContent = story.ended_by_parent ? "Adventure ended" : "Quest complete!";
       var text = document.createElement("p");
-      text.textContent = "You made the forest shine, " + story.hero + ". What a wonderful adventure you created together.";
+      text.textContent = story.ended_by_parent ?
+        "Your grown-up ended this adventure. Ask them to start a new one when you're ready." :
+        "You made the forest shine, " + story.hero + ". What a wonderful adventure you created together.";
       ending.append(emoji, title, text);
       $("ending-area").appendChild(ending);
       updateChoiceGuidance();
@@ -109,6 +113,7 @@
 
       var timerModeChanged = incoming.paused !== story.paused || incoming.started !== story.started;
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
+        incoming.ended_by_parent !== story.ended_by_parent ||
         incoming.choice_override !== story.choice_override ||
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
@@ -117,7 +122,9 @@
       if (timerModeChanged || storyChanged || (incoming.paused && incoming.remaining_seconds !== story.remaining_seconds)) {
         var localRemaining = story.remaining_seconds;
         story = incoming;
-        if (!timerModeChanged && !incoming.paused && !incoming.ended) story.remaining_seconds = localRemaining;
+        if (!timerModeChanged && !incoming.paused && !incoming.ended) {
+          story.remaining_seconds = Math.min(localRemaining, incoming.remaining_seconds);
+        }
         render();
         if (!story.paused && !story.ended) startLocalTimer();
         else stopLocalTimer();

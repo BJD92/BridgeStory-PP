@@ -10,6 +10,7 @@
   var localTimer = null;
   var lastTimerSync = 0;
   var choiceBusy = false;
+  var endingSession = false;
   var timerAtZeroSync = false;
 
   function setMessage(id, message, success) {
@@ -37,7 +38,8 @@
       paused: true,
       remaining_seconds: 1800,
       timer_updated_at: null,
-      ended: false
+      ended: false,
+      ended_by_parent: false
     };
   }
 
@@ -165,13 +167,18 @@
     $("update-session").disabled = false;
     $("create-session").textContent = "✦  Create Another Linked Adventure";
     $("share-link").value = childToken ? new URL("story.html?token=" + encodeURIComponent(childToken), window.location.href).href : "";
-    $("session-status").textContent = story.ended ? "Adventure complete" : story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin";
+    $("session-status").textContent = story.ended ?
+      (story.ended_by_parent ? "Ended by parent" : "Adventure complete") :
+      story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin";
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
-    $("toggle-timer").textContent = story.ended ? "Adventure complete" : story.paused ? (story.started ? "Resume timer" : "Start timer") : "Pause timer";
+    $("toggle-timer").textContent = story.ended ?
+      (story.ended_by_parent ? "Adventure ended" : "Adventure complete") :
+      story.paused ? (story.started ? "Resume timer" : "Start timer") : "Pause timer";
     $("toggle-timer").disabled = Boolean(story.ended || timerAtZeroSync);
+    $("update-session").disabled = Boolean(story.ended_by_parent);
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
     $("unlock-choice").title = story.started ?
-      "Unlock the current choice once without changing the timer." :
+      "Unlock this choice once; the next choice will be due after another five active minutes." :
       "Start the timer before unlocking an early choice.";
     $("unlock-choice").disabled = Boolean(!story.started || story.ended || Number(story.chapter) >= 5 ||
       story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
@@ -267,7 +274,8 @@
   }
 
   async function pollSession() {
-    if (!currentSession || document.hidden) return;
+    if (!currentSession || document.hidden || endingSession) return;
+    var sessionId = currentSession.id;
     var result;
     try {
       result = await client.from("adventure_sessions").select("*").eq("id", currentSession.id).maybeSingle();
@@ -279,6 +287,7 @@
       setMessage("studio-message", "Couldn't refresh session: " + result.error.message);
       return;
     }
+    if (endingSession || !currentSession || currentSession.id !== sessionId) return;
     if (!result.data) return;
     var previousSession = currentSession;
     var timerModeChanged = result.data.paused !== previousSession.paused ||
@@ -294,15 +303,20 @@
   }
 
   async function selectPreviewChoice(choiceIndex) {
-    if (choiceBusy || timerAtZeroSync || !window.StoryBridge.canChoose(currentSession)) return;
+    if (choiceBusy || endingSession || timerAtZeroSync || !window.StoryBridge.canChoose(currentSession)) return;
     if (!childToken) {
       setMessage("studio-message", "Create a linked adventure to enable preview choices.");
       return;
     }
     choiceBusy = true;
+    var sessionId = currentSession.id;
     setMessage("studio-message", "AI is creating the next story moment and illustration...");
     updatePreviewGuidance(currentSession);
     var timerSaved = await saveTimer();
+    if (!currentSession || currentSession.id !== sessionId || endingSession) {
+      choiceBusy = false;
+      return;
+    }
     if (!timerSaved || !window.StoryBridge.canChoose(currentSession)) {
       choiceBusy = false;
       showSession(currentSession);
@@ -315,13 +329,19 @@
       });
     } catch (error) {
       choiceBusy = false;
+      if (!currentSession || currentSession.id !== sessionId || endingSession) return;
       showSession(currentSession);
       setMessage("studio-message", "Couldn't save that choice: " + error.message);
+      return;
+    }
+    if (!currentSession || currentSession.id !== sessionId || endingSession) {
+      choiceBusy = false;
       return;
     }
     if (result.error) {
       var errorMessage = await edgeErrorMessage(result.error);
       choiceBusy = false;
+      if (!currentSession || currentSession.id !== sessionId || endingSession) return;
       showSession(currentSession);
       setMessage("studio-message", "Couldn't generate the next story moment: " + errorMessage);
       return;
@@ -335,6 +355,7 @@
 
   async function createSession(event) {
     event.preventDefault();
+    if (endingSession) return;
     setMessage("studio-message", "");
     $("create-session").disabled = true;
     $("create-session").textContent = "✦  Generating AI Adventure...";
@@ -385,14 +406,19 @@
   }
 
   async function updateAdventure() {
-    if (!currentSession) return;
+    if (!currentSession || currentSession.ended_by_parent || endingSession) return;
     setMessage("studio-message", "");
     $("update-session").disabled = true;
+    var sessionId = currentSession.id;
     var values = storyValues();
     var previousImagePaths = imagePaths(currentSession.generated_story);
     try {
       setMessage("studio-message", "Generating the revised adventure and illustrations with AI. This may take a minute.");
       var generatedStory = await generateStory(values, currentSession.id);
+      if (endingSession || !currentSession || currentSession.id !== sessionId || currentSession.ended_by_parent) {
+        await removeImages(imagePaths(generatedStory), sessionId);
+        return;
+      }
       var update = Object.assign(values, { parent_id: user.id, generated_story: generatedStory });
       var result;
       result = await client.from("adventure_sessions").update(update).eq("id", currentSession.id).select("*").single();
@@ -408,12 +434,12 @@
     } catch (error) {
       setMessage("studio-message", "Couldn't update the story: " + error.message);
     } finally {
-      $("update-session").disabled = !currentSession;
+      $("update-session").disabled = !currentSession || currentSession.ended_by_parent;
     }
   }
 
   async function toggleTimer() {
-    if (!currentSession || currentSession.ended || timerAtZeroSync) return;
+    if (!currentSession || currentSession.ended || endingSession || timerAtZeroSync) return;
     currentSession.started = true;
     currentSession.paused = !currentSession.paused;
     showSession(currentSession);
@@ -422,7 +448,7 @@
   }
 
   async function unlockNextChoice() {
-    if (!currentSession || !currentSession.started || currentSession.ended || Number(currentSession.chapter) >= 5 ||
+    if (!currentSession || !currentSession.started || currentSession.ended || endingSession || Number(currentSession.chapter) >= 5 ||
         currentSession.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(currentSession)) return;
     var sessionId = currentSession.id;
     $("unlock-choice").disabled = true;
@@ -452,14 +478,57 @@
     }
   }
 
-  function startNewSession() {
+  async function startNewSession() {
+    if (endingSession) return;
+    var sessionId = currentSession && currentSession.id;
+    if (currentSession && !currentSession.ended) {
+      endingSession = true;
+      stopLocalTimer();
+      $("new-session").disabled = true;
+      $("create-session").disabled = true;
+      $("toggle-timer").disabled = true;
+      $("unlock-choice").disabled = true;
+      $("update-session").disabled = true;
+      setMessage("studio-message", "Ending the current adventure on your child's screen...");
+      try {
+        var result = await client.rpc("parent_end_adventure", {
+          p_session_id: sessionId
+        });
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error("The server returned no updated adventure.");
+        if (!currentSession || currentSession.id !== sessionId) {
+          endingSession = false;
+          if (currentSession) showSession(currentSession);
+          $("new-session").disabled = false;
+          $("create-session").disabled = false;
+          return;
+        }
+      } catch (error) {
+        endingSession = false;
+        if (currentSession && currentSession.id === sessionId) {
+          showSession(currentSession);
+          tickLocalTimer();
+        }
+        $("new-session").disabled = false;
+        $("create-session").disabled = false;
+        setMessage("studio-message", "Couldn't end the current adventure: " + error.message);
+        return;
+      }
+      endingSession = false;
+    }
     childToken = "";
     currentSession = null;
+    choiceBusy = false;
     stopLocalTimer();
+    timerAtZeroSync = false;
     $("session-controls").classList.add("hidden");
     $("update-session").disabled = true;
+    $("new-session").disabled = false;
+    $("create-session").disabled = false;
     $("create-session").textContent = "✦  Create Linked Adventure";
-    setMessage("studio-message", "Your existing link will keep working. Create a new session when you're ready.");
+    setMessage("studio-message", sessionId ?
+      "The current adventure has ended on your child's screen. Create a new session when you're ready." :
+      "Create a new session when you're ready.", true);
   }
 
   async function authenticate(event) {
