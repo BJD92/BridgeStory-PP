@@ -69,7 +69,6 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 #participant-name-inputs .participant-entry .field { margin-bottom: 0; }
 #participant-name-inputs .field-label { font-size: 10px; margin-bottom: 5px; }
 #participant-name-inputs input, #participant-name-inputs select { height: 40px; padding: 8px 9px; }
-#participant-name-inputs.participant-list-scrollable { max-height: min(32vh, 280px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-right: 5px; }
 #story-tone {
   appearance: none;
   -webkit-appearance: none;
@@ -324,16 +323,55 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .landing-main { padding-top: 16px; padding-bottom: 20px; }
   .landing-note { margin-top: 18px; }
 }
-@media (max-height: 760px) and (min-width: 721px) {
-  .dark-theme .page-main { padding-top: 14px; padding-bottom: 14px; }
-  .dark-theme .page-heading { margin-bottom: 12px; }
-  .dark-theme .page-heading h1 { font-size: clamp(25px, 2.5vw, 34px); margin-top: 4px; }
-  .studio-form { padding: 16px; }
-  .studio-form .panel-heading { margin-bottom: 12px; }
-  .studio-form .field { margin-bottom: 11px; }
-  .studio-form textarea { min-height: 72px; }
-  .studio-form .tiny-note { margin-top: 8px; font-size: 10px; }
-  .studio-form .field-grid { margin-bottom: 10px; }
-  .studio-form .form-actions { margin-top: 12px; }
+@media (min-width: 721px) {
+  #parent-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  #parent-page .topbar { flex: 0 0 auto; min-height: clamp(52px, 8vh, 68px); padding: 6px clamp(14px, 2.5vw, 36px); }
+  #parent-page .brand { gap: 8px; font-size: clamp(15px, 1.4vw, 19px); }
+  #parent-page .brand-mark { width: clamp(32px, 5vh, 42px); height: clamp(32px, 5vh, 42px); flex-basis: clamp(32px, 5vh, 42px); }
+  body.dark-theme:not(.child-body) .page-main { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; padding: clamp(7px, 1.4vh, 14px) clamp(14px, 2.5vw, 36px); }
+  body.dark-theme:not(.child-body) #studio { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  body.dark-theme:not(.child-body) #studio .page-heading { flex: 0 0 auto; margin-bottom: clamp(7px, 1.2vh, 13px); }
+  body.dark-theme:not(.child-body) #studio .page-heading h1 { font-size: clamp(24px, 2.6vw, 36px); margin: 3px 0 5px; }
+  body.dark-theme:not(.child-body) #studio .page-heading .eyebrow { margin-bottom: 4px; }
+  body.dark-theme:not(.child-body) #studio .page-heading .lead { font-size: clamp(11px, 1vw, 13px); line-height: 1.4; }
+  body.dark-theme:not(.child-body) .studio-layout { flex: 1 1 0; grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr); grid-template-rows: minmax(0, 1fr); min-height: 0; gap: clamp(10px, 1.5vw, 20px); }
+  body.dark-theme:not(.child-body) .studio-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: clamp(12px, 1.8vh, 20px); }
+  body.dark-theme:not(.child-body) .studio-form .panel-heading { margin-bottom: clamp(8px, 1.4vh, 15px); }
+  body.dark-theme:not(.child-body) .studio-form h2 { font-size: clamp(15px, 1.3vw, 18px); }
+  body.dark-theme:not(.child-body) .studio-form .subcopy { font-size: clamp(10px, .9vw, 12px); }
+  body.dark-theme:not(.child-body) .studio-form .field { margin-bottom: clamp(6px, 1.1vh, 10px); }
+  body.dark-theme:not(.child-body) .studio-form .field-label { margin-bottom: 5px; font-size: clamp(10px, .85vw, 12px); }
+  body.dark-theme:not(.child-body) .studio-form .field-label small { font-size: 9px; }
+  body.dark-theme:not(.child-body) .studio-form input,
+  body.dark-theme:not(.child-body) .studio-form select { height: clamp(36px, 5vh, 44px); padding: 7px 10px; font-size: 12px; }
+  body.dark-theme:not(.child-body) .studio-form textarea { min-height: clamp(48px, 9vh, 76px); max-height: 15vh; padding: 8px 10px; font-size: 12px; }
+  body.dark-theme:not(.child-body) .studio-form .tiny-note { margin-top: clamp(5px, .8vh, 9px); font-size: 9px; line-height: 1.35; }
+  body.dark-theme:not(.child-body) #participant-name-inputs .participant-entry { margin-bottom: clamp(5px, .8vh, 9px); }
+  body.dark-theme:not(.child-body) #participant-name-inputs .field-label { font-size: 9px; margin-bottom: 3px; }
+  body.dark-theme:not(.child-body) #participant-name-inputs input,
+  body.dark-theme:not(.child-body) #participant-name-inputs select { height: clamp(34px, 4.5vh, 40px); padding: 6px 8px; font-size: 11px; }
+  body.dark-theme:not(.child-body) .studio-form .field-grid { margin-bottom: clamp(6px, 1vh, 10px); }
+  body.dark-theme:not(.child-body) .duration-card { padding: clamp(8px, 1vh, 12px); }
+  body.dark-theme:not(.child-body) .form-message { min-height: 0; margin: 4px 0; }
+  body.dark-theme:not(.child-body) .studio-form .form-actions { gap: 7px; margin-top: clamp(8px, 1.2vh, 13px); }
+  body.dark-theme:not(.child-body) .studio-form .form-actions .button { min-height: 36px; padding: 8px 10px; font-size: 10px; }
+  body.dark-theme:not(.child-body) .session-controls { position: sticky; bottom: -12px; z-index: 3; margin-top: 12px; padding: 10px 0 12px; background: linear-gradient(145deg, #25214f, #1d284d); }
+  body.dark-theme:not(.child-body) .session-controls .form-actions { margin-top: 8px; }
+  body.dark-theme:not(.child-body) .session-controls .form-actions .button { min-height: 34px; padding: 7px 9px; font-size: 10px; }
+  body.dark-theme:not(.child-body) .share-card { margin-top: 9px; padding: 9px; }
+  body.dark-theme:not(.child-body) .share-card p { margin: 3px 0 6px; font-size: 9px; }
+  body.dark-theme:not(.child-body) #participant-links { max-height: clamp(48px, 11vh, 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  body.dark-theme:not(.child-body) .share-row input { height: 34px; }
+  body.dark-theme:not(.child-body) .share-row .button { padding: 7px 9px; font-size: 10px; }
+  body.dark-theme:not(.child-body) .preview-section { min-height: 0; overflow: hidden; }
+  body.dark-theme:not(.child-body) .preview-head { flex: 0 0 auto; margin: 0 3px 7px; }
+  body.dark-theme:not(.child-body) .storybook { flex: 1 1 0; min-height: 0; }
+  body.dark-theme:not(.child-body) .preview-section .scene-art { flex: 0 0 clamp(100px, 24vh, 220px); min-height: 0; }
+  body.dark-theme:not(.child-body) .preview-section .story-content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: clamp(10px, 1.5vh, 16px) clamp(12px, 1.5vw, 20px); scrollbar-width: thin; }
+  body.dark-theme:not(.child-body) .preview-section .story-content h3 { font-size: clamp(18px, 2vw, 24px); margin: 8px 0 5px; }
+  body.dark-theme:not(.child-body) .preview-section .story-copy { font-size: clamp(11px, 1vw, 13px); line-height: 1.5; }
+  body.dark-theme:not(.child-body) .preview-section .story-progress { margin-top: 9px; }
+  body.dark-theme:not(.child-body) .preview-section .choice-list { margin-top: 8px; }
+  body.dark-theme:not(.child-body) .preview-section .choice { padding: 7px 9px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
