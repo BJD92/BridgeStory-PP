@@ -114,7 +114,7 @@
             <p class="form-message" id="studio-message" role="status" aria-live="polite"></p>
             <div class="form-actions">
               <button class="button button-primary" id="create-session" type="submit">✦ &nbsp;Create Linked Adventure</button>
-              <button class="button button-outline" id="update-session" type="button" disabled>Update Story</button>
+              <button class="button button-outline" id="update-session" type="button" title="Restart the story with the current settings and clear its discussion notes." disabled>Update Story</button>
             </div>
           </form>
           <div class="session-controls hidden" id="session-controls">
@@ -148,6 +148,13 @@
               <p class="story-copy" id="preview-copy"></p>
               <p class="preview-generation-note hidden" id="preview-generation-note"></p>
               <div class="preview-activity"><strong id="preview-activity-title">Try This Together</strong><p id="preview-activity"></p></div>
+              <div class="discussion-notes hidden" id="discussion-notes">
+                <label for="discussion-note">Discussion notes <span>(optional)</span></label>
+                <textarea id="discussion-note" rows="2" maxlength="500" placeholder="What did the group discuss?"></textarea>
+                <p>Players can see saved notes. Wait for save confirmation before choosing; saved notes go to OpenAI. Updating the story clears notes. Avoid sensitive information.</p>
+                <p id="discussion-note-status" role="status" aria-live="polite"></p>
+                <button class="button button-outline hidden" id="retry-discussion-note" type="button">Retry saving notes</button>
+              </div>
               <p class="choice-guidance preview-guidance" id="preview-guidance" role="status" aria-live="polite"></p>
               <div class="choice-list" id="preview-choices"></div>
             </div>

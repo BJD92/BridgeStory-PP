@@ -93,6 +93,9 @@
     $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
+    var note = window.StoryBridge.discussionNote(story, chapter);
+    $("player-discussion-note").textContent = note;
+    $("player-discussion-notes").classList.toggle("hidden", !note.trim());
     $("activity-title").textContent = adultAudience ? "Discuss at the Table" : "Try This Together";
     $("read-aloud").textContent = adultAudience ? "🔊  Read aloud" : "🔊  Read to me";
     $("child-pause").textContent = story.ended ?
@@ -172,6 +175,7 @@
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||
+        JSON.stringify(incoming.discussion_notes) !== JSON.stringify(story.discussion_notes) ||
         JSON.stringify(incoming.generated_story) !== JSON.stringify(story.generated_story);
       if (timerModeChanged || storyChanged || (incoming.paused && incoming.remaining_seconds !== story.remaining_seconds)) {
         var localRemaining = story.remaining_seconds;

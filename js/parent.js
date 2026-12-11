@@ -19,6 +19,106 @@
   var maximumParticipants = 20;
   var participantValues = [{ name: "", gender: "girl" }];
   var playersConfirmed = false;
+  var discussionDrafts = new Map();
+  var discussionSaveTimer = null;
+  var discussionSavePromise = null;
+  var discussionSaveError = "";
+  var discussionSaveNotice = "";
+  var discussionWriteVersion = 0;
+  var updatingStory = false;
+  var signingOut = false;
+
+  function discussionKey(sessionId, chapter) {
+    return sessionId + ":" + chapter;
+  }
+
+  function renderDiscussionNotes(story) {
+    var section = $("discussion-notes");
+    section.classList.toggle("hidden", !currentSession);
+    if (!currentSession) return;
+    var chapter = Number(currentSession.chapter);
+    var draft = discussionDrafts.get(discussionKey(currentSession.id, chapter));
+    var value = draft ? draft.text : window.StoryBridge.discussionNote(currentSession, chapter);
+    var input = $("discussion-note");
+    if (input.value !== value) input.value = value;
+    var storyDraft = Boolean(story.isDraft || !$("preview-generation-note").classList.contains("hidden"));
+    input.disabled = Boolean(currentSession.ended_by_parent || endingSession || updatingStory || signingOut || choiceBusy || storyDraft);
+    $("retry-discussion-note").classList.toggle("hidden", !discussionSaveError);
+    $("discussion-note-status").textContent = discussionSaveError ||
+      (discussionSavePromise || discussionDrafts.size ? "Saving notes. Wait for confirmation before choosing." :
+        (chapter >= window.StoryBridge.chapterCount(currentSession) - 1 ?
+          "Final chapter: notes are shared, but there is no next chapter to generate." :
+          discussionSaveNotice) || (storyDraft ? "Update or revert the story draft before adding notes." :
+          "Notes save automatically. Save confirmation appears here."));
+  }
+
+  async function saveDiscussionDrafts() {
+    while (discussionDrafts.size) {
+      var entry = discussionDrafts.entries().next().value;
+      var key = entry[0];
+      var draft = entry[1];
+      var result;
+      try {
+        result = await client.rpc("parent_save_discussion_note", {
+          p_session_id: draft.sessionId,
+          p_chapter: draft.chapter,
+          p_note: draft.text
+        });
+        if (result.error) throw result.error;
+        if (!result.data || Number(result.data.chapter) !== draft.chapter ||
+            !Number.isSafeInteger(Number(result.data.current_chapter))) {
+          throw new Error("The server returned an invalid save confirmation.");
+        }
+      } catch (error) {
+        discussionSaveError = "Notes not saved: " + (error.message || "Connection failed.") + " Retry before choosing.";
+        return false;
+      }
+      if (currentSession && currentSession.id === draft.sessionId) {
+        var savedNotes = Object.assign({}, currentSession.discussion_notes);
+        if (draft.text.trim()) savedNotes[draft.chapter] = draft.text;
+        else delete savedNotes[draft.chapter];
+        currentSession.discussion_notes = savedNotes;
+        discussionWriteVersion += 1;
+      }
+      if (discussionDrafts.get(key) === draft) discussionDrafts.delete(key);
+      discussionSaveNotice = Number(result.data.current_chapter) > draft.chapter ?
+        "An earlier chapter's note was saved after the story moved on; it can influence later chapters." :
+        "Notes saved. Players can see them.";
+    }
+    return true;
+  }
+
+  function flushDiscussionNotes() {
+    if (discussionSaveTimer !== null) {
+      window.clearTimeout(discussionSaveTimer);
+      discussionSaveTimer = null;
+    }
+    if (discussionSavePromise) return discussionSavePromise;
+    if (!discussionDrafts.size) return Promise.resolve(true);
+    discussionSaveError = "";
+    discussionSavePromise = saveDiscussionDrafts().then(function (saved) {
+      discussionSavePromise = null;
+      if (currentSession) renderDiscussionNotes(currentSession);
+      return saved;
+    });
+    if (currentSession) renderDiscussionNotes(currentSession);
+    return discussionSavePromise;
+  }
+
+  function queueDiscussionNote() {
+    if (!currentSession || $("discussion-note").disabled) return;
+    var chapter = Number(currentSession.chapter);
+    discussionDrafts.set(discussionKey(currentSession.id, chapter), {
+      sessionId: currentSession.id,
+      chapter: chapter,
+      text: $("discussion-note").value
+    });
+    discussionSaveError = "";
+    discussionSaveNotice = "";
+    if (discussionSaveTimer !== null) window.clearTimeout(discussionSaveTimer);
+    discussionSaveTimer = window.setTimeout(flushDiscussionNotes, 600);
+    renderDiscussionNotes(currentSession);
+  }
 
   function updateParticipantFields() {
     var multiple = $("player-mode").value === "multiple";
@@ -221,7 +321,8 @@
       choice_override: false,
       timer_updated_at: null,
       ended: false,
-      ended_by_parent: false
+      ended_by_parent: false,
+      discussion_notes: {}
     };
   }
 
@@ -320,6 +421,7 @@
     $("preview-title").textContent = window.StoryBridge.chapterTitle(story, index);
     $("preview-copy").textContent = window.StoryBridge.sceneText(story);
     $("preview-activity").textContent = window.StoryBridge.chapterActivity(story);
+    renderDiscussionNotes(story);
     $("preview-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds) + " adventure";
     $("preview-progress").style.width = ((index + 1) / count * 100) + "%";
     $("preview-choices").replaceChildren();
@@ -587,6 +689,7 @@
   async function pollSession() {
     if (!currentSession || document.hidden || endingSession) return;
     var sessionId = currentSession.id;
+    var notesVersion = discussionWriteVersion;
     var result;
     try {
       result = await client.from("adventure_sessions").select("*").eq("id", currentSession.id).maybeSingle();
@@ -605,6 +708,9 @@
       result.data.started !== previousSession.started;
     var sessionEnded = result.data.ended !== previousSession.ended;
     var localRemaining = previousSession.remaining_seconds;
+    if (notesVersion !== discussionWriteVersion) {
+      result.data.discussion_notes = previousSession.discussion_notes;
+    }
     currentSession = result.data;
     if (!timerModeChanged && !currentSession.paused && !currentSession.ended) {
       currentSession.remaining_seconds = Math.min(localRemaining, currentSession.remaining_seconds);
@@ -623,6 +729,17 @@
     }
     choiceBusy = true;
     var sessionId = currentSession.id;
+    renderDiscussionNotes(currentSession);
+    if (!await flushDiscussionNotes()) {
+      choiceBusy = false;
+      if (currentSession && currentSession.id === sessionId) showSession(currentSession);
+      setMessage("studio-message", "Save the discussion notes before choosing.");
+      return;
+    }
+    if (!currentSession || currentSession.id !== sessionId || endingSession) {
+      choiceBusy = false;
+      return;
+    }
     setMessage("studio-message", "AI is creating the next story moment and illustration...");
     updatePreviewGuidance(currentSession);
     var timerSaved = await saveTimer();
@@ -685,6 +802,7 @@
     var generatedStory = null;
     var sessionId = "";
     try {
+      if (!await flushDiscussionNotes()) throw new Error("Save discussion notes before creating another adventure.");
       var values = storyValues();
       sessionId = window.StoryBridge.makeUuid();
       setMessage("studio-message", "Creating your first story moment and illustration with AI. This may take a minute.");
@@ -769,13 +887,16 @@
   }
 
   async function updateAdventure() {
-    if (!currentSession || currentSession.ended_by_parent || endingSession) return;
+    if (!currentSession || currentSession.ended_by_parent || endingSession || updatingStory) return;
     setMessage("studio-message", "");
     $("update-session").disabled = true;
+    updatingStory = true;
+    renderDiscussionNotes(currentSession);
     var sessionId = currentSession.id;
     var values;
     var previousImagePaths = imagePaths(currentSession.generated_story);
     try {
+      if (!await flushDiscussionNotes()) throw new Error("Save discussion notes before updating the story.");
       var savedParticipants = childParticipants.map(function (participant) {
         return { name: participant.label, gender: participant.gender };
       });
@@ -806,7 +927,9 @@
     } catch (error) {
       setMessage("studio-message", "Couldn't update the story: " + error.message);
     } finally {
+      updatingStory = false;
       $("update-session").disabled = !currentSession || currentSession.ended_by_parent;
+      if (currentSession) renderDiscussionNotes(currentSession);
     }
   }
 
@@ -894,8 +1017,15 @@
   async function startNewSession() {
     if (endingSession) return;
     var sessionId = currentSession && currentSession.id;
+    endingSession = true;
+    if (currentSession) renderDiscussionNotes(currentSession);
+    if (!await flushDiscussionNotes()) {
+      endingSession = false;
+      if (currentSession) renderDiscussionNotes(currentSession);
+      setMessage("studio-message", "Save the discussion notes before ending the session.");
+      return;
+    }
     if (currentSession && !currentSession.ended) {
-      endingSession = true;
       stopLocalTimer();
       $("new-session").disabled = true;
       $("create-session").disabled = true;
@@ -927,8 +1057,8 @@
         setMessage("studio-message", "Couldn't end the current adventure: " + error.message);
         return;
       }
-      endingSession = false;
     }
+    endingSession = false;
     childToken = "";
     childParticipants = [];
     participantStatuses = [];
@@ -936,6 +1066,8 @@
     $("participant-links").replaceChildren();
     delete $("participant-links").dataset.sessionId;
     currentSession = null;
+    discussionSaveNotice = "";
+    $("discussion-notes").classList.add("hidden");
     playersConfirmed = false;
     updateParticipantFields();
     choiceBusy = false;
@@ -1024,12 +1156,34 @@
       "Story Concept, player names, and illustration choices cleared.");
   });
   $("sign-out").addEventListener("click", async function () {
-    var result = await client.auth.signOut();
-    if (result.error) setMessage("auth-message", result.error.message);
-    else window.location.reload();
+    if (signingOut) return;
+    signingOut = true;
+    if (currentSession) renderDiscussionNotes(currentSession);
+    if (!await flushDiscussionNotes()) {
+      signingOut = false;
+      if (currentSession) renderDiscussionNotes(currentSession);
+      setMessage("studio-message", "Save the discussion notes before signing out.");
+      return;
+    }
+    try {
+      var result = await client.auth.signOut();
+      if (result.error) throw result.error;
+      window.location.reload();
+    } catch (error) {
+      signingOut = false;
+      if (currentSession) renderDiscussionNotes(currentSession);
+      setMessage("studio-message", "Couldn't sign out: " + error.message);
+    }
   });
   $("concept").addEventListener("input", function () {
     previewDraft();
+  });
+  $("discussion-note").addEventListener("input", queueDiscussionNote);
+  $("retry-discussion-note").addEventListener("click", flushDiscussionNotes);
+  window.addEventListener("beforeunload", function (event) {
+    if (!discussionDrafts.size && !discussionSavePromise) return;
+    event.preventDefault();
+    event.returnValue = "";
   });
   $("story-tone").addEventListener("change", function () {
     previewDraft();

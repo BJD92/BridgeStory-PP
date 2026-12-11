@@ -41,12 +41,12 @@
     ["Rebuild trust through a shared plan", "Leave room for each side to choose its next step"]
   ];
   var chapterActivities = [
-    "Take turns naming three things Harlow might see, hear, or smell in the moonlit clearing. Then invent a gentle signal to call a character from the story and act it out together.",
-    "Imagine the brook crossing. Describe three safe stepping stones, choose which one to try first, and explain why. Take turns guiding Harlow across.",
-    "Draw a tiny map in the air with your finger. Add the three forest paths and hide a clue on each one. Which path should Harlow explore, and why?",
-    "Solve the owl's riddle together. Then take turns making a new riddle about something nearby and asking questions until the other person guesses it.",
-    "Plan a quiet rescue for the sleepy hedgehog. Whisper your plan, decide how to retrieve the moonstone gently, and practice the softest possible footsteps.",
-    "Invent a little celebration for the forest. Make up a star signal, a thank-you message, or a tiny seated dance, then share what Harlow learned on the journey."
+    "What do you think Harlow might notice in the moonlit clearing, and why might it be a clue?",
+    "How could Harlow and the others help one another cross the brook safely?",
+    "What might the clues on the forest paths tell Harlow about where they lead?",
+    "What clues could help Harlow work out the owl's riddle?",
+    "How might Harlow return the moonstone while being kind to the sleepy hedgehog?",
+    "What do you think Harlow learned on the adventure, and what was your favourite moment?"
   ];
   var defaultConcept = "A tiny dragon has lost the moonstone that lights up the forest.";
   var secondsPerChapter = 180;
@@ -200,6 +200,11 @@
     return choices[index % choices.length];
   }
 
+  function discussionNote(story, index) {
+    var notes = story && story.discussion_notes;
+    return notes && typeof notes[index] === "string" ? notes[index] : "";
+  }
+
   function chapterActivity(story) {
     var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story && story.chapter) || 0));
     var generated = generatedChapter(story, index);
@@ -301,6 +306,7 @@
     chapterTitle: chapterTitle,
     choices: choices,
     defaultConcept: defaultConcept,
+    discussionNote: discussionNote,
     canChoose: canChoose,
     canChooseForSlot: canChooseForSlot,
     activeTurnSlot: activeTurnSlot,
