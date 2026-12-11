@@ -36,7 +36,11 @@
     var scene = window.StoryBridge.scenes[chapter];
     $("child-message").classList.add("hidden");
     $("child-story").classList.remove("hidden");
+    $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended));
+    $("active-story-content").classList.toggle("hidden", Boolean(!story.started && !story.ended));
+    $("child-start").disabled = Boolean(story.ended || busy || timerAtZeroSync);
     $("timer-display").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
+    $("timer-caption").textContent = story.ended ? "ended" : story.started ? "left" : "to play";
     $("timer-dot").style.background = story.paused || !story.started ? "#d7ad55" : "#62a77b";
     $("chapter-count").textContent = "CHAPTER " + (chapter + 1) + " OF 6";
     $("child-progress").style.width = ((chapter + 1) / 6 * 100) + "%";
@@ -194,13 +198,21 @@
 
   async function toggleTimer() {
     if (!story || story.ended || busy || timerAtZeroSync) return;
+    var previousStarted = story.started;
+    var previousPaused = story.paused;
     busy = true;
     story.started = true;
     story.paused = !story.paused;
     render();
-    await syncTimer(story.paused);
+    var synced = await syncTimer(story.paused);
+    if (!synced && story && !story.ended) {
+      story.started = previousStarted;
+      story.paused = previousPaused;
+    }
     busy = false;
     render();
+    if (story && !story.paused && !story.ended) startLocalTimer();
+    else stopLocalTimer();
   }
 
   async function choose(index) {
@@ -249,6 +261,7 @@
   }
 
   $("read-aloud").addEventListener("click", readAloud);
+  $("child-start").addEventListener("click", toggleTimer);
   $("child-pause").addEventListener("click", toggleTimer);
 
   try {
