@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171433">
-  <title>StoryBridge - Connection Through Imagination</title>
+  <title>StoryBridge Studio - Game Master Portal</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -14,9 +14,9 @@
 </head>
 <body class="dark-theme" id="parent-page">
   <header class="topbar">
-    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>Connection Through Imagination</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>StoryBridge Studio</small></span></a>
     <div class="top-actions">
-      <span class="secure-chip"><span aria-hidden="true">🔒</span> Parent-Only</span>
+      <span class="secure-chip"><span aria-hidden="true">🔒</span> Game Master Portal</span>
       <button class="button button-outline hidden" id="reset-fields" type="button" aria-label="Clear story text fields" title="Clear the Story Concept and player names">Reset</button>
       <button class="button button-outline hidden" id="sign-out" type="button">Sign out</button>
     </div>
@@ -25,9 +25,9 @@
   <main class="page-main">
     <section class="auth-card" id="auth-card" aria-labelledby="auth-title">
       <div class="auth-icon" aria-hidden="true">🗝️</div>
-      <p class="eyebrow">Just for the grown-ups</p>
+      <p class="eyebrow">Game Master access</p>
       <h1 id="auth-title">Welcome to the StoryBridge Studio.</h1>
-      <p class="lead">Sign in to build and manage your family's private story sessions.</p>
+      <p class="lead">Sign in to build and run your private collaborative adventures.</p>
       <form id="auth-form" method="post">
         <label class="field-label" for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="email" required>
@@ -37,7 +37,7 @@
         <button class="button button-primary button-wide" id="sign-in" type="submit" disabled>Sign in</button>
         <p class="tiny-note" id="auth-script-status">Secure sign-in is loading. If this message stays visible, refresh later or contact the site owner.</p>
       </form>
-      <p class="tiny-note">Parent accounts are created by the site owner. The child joins through a private story link—no child account needed.</p>
+      <p class="tiny-note">Game Master accounts are created by the site owner. Players join through private story links—no player accounts needed.</p>
     </section>
 
     <section id="studio" class="hidden">
@@ -45,13 +45,13 @@
         <div>
           <p class="eyebrow">A little imagination goes a long way</p>
           <h1>Build a story worth stepping into.</h1>
-          <p class="lead">Shape the adventure here, then share each player their private link.</p>
+          <p class="lead">Set the scene, guide the adventure, and share a private link with each player.</p>
         </div>
       </div>
       <div class="studio-layout">
         <section class="panel studio-form">
           <div class="panel-heading">
-          <div><h2>Adventure Studio</h2><p class="subcopy">AI creates the story and chapter illustrations, then adapts them to each choice.</p></div>
+          <div><h2>Game Master Studio</h2><p class="subcopy">Build a collaborative, choice-driven adventure and guide it as the story unfolds.</p></div>
           </div>
           <form id="adventure-form">
             <section id="player-setup" class="player-setup" aria-labelledby="player-setup-title">
@@ -59,12 +59,12 @@
               <div class="field">
                 <label class="field-label" for="player-mode">Player mode</label>
                 <select id="player-mode">
-                  <option value="single">One child</option>
-                  <option value="multiple">Multiple children</option>
+                  <option value="single">One player</option>
+                  <option value="multiple">Multiple players</option>
                 </select>
               </div>
               <div class="field hidden" id="child-count-field">
-                <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
+                <label class="field-label" for="child-count-input">How many players?<small>Each player gets a private link and a fair randomized turn. Up to 20 players.</small></label>
                 <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
               </div>
               <div class="field" id="participant-names-field">
@@ -86,13 +86,21 @@
             <div class="field">
               <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
-              <p class="tiny-note">Player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
+              <p class="tiny-note">Story audience, player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
             </div>
             <div class="field-grid">
-              <div class="field-grid-full"><label class="field-label" for="story-tone">Story Feeling</label>
+              <div class="field">
+                <label class="field-label" for="story-audience">Story audience<small>Choose Children for mixed-age groups</small></label>
+                <select id="story-audience">
+                  <option value="children">Children</option>
+                  <option value="adult">Adults</option>
+                </select>
+                <p class="tiny-note">Adults: more nuanced themes, non-explicit and non-graphic.</p>
+              </div>
+              <div class="field"><label class="field-label" for="story-tone">Story Feeling</label>
                 <select id="story-tone">
                   <option value="wonder">Wonder &amp; Magic</option>
-                  <option value="mystery">Gentle Mystery</option>
+                  <option value="mystery">Mystery &amp; Intrigue</option>
                   <option value="funny">Silly &amp; Surprising</option>
                   <option value="brave">Brave &amp; Bold</option>
                 </select>
@@ -119,19 +127,19 @@
               <button class="button button-primary" id="toggle-timer" type="button">Start timer</button>
               <button class="button button-outline hidden" id="start-early" type="button">Start early</button>
               <button class="button button-outline" id="unlock-choice" type="button" title="Unlock this choice once; the next choice will be due after another three active minutes." disabled>Unlock Next Choice</button>
-              <button class="button button-outline" id="new-session" type="button" title="End the current adventure on your child's screen and prepare a new one.">New session</button>
+              <button class="button button-outline" id="new-session" type="button" title="End the current adventure on every player's screen and prepare a new one.">New session</button>
             </div>
             <div class="share-card">
               <strong>Private player links</strong>
-              <p>Each child's name labels their private link and is woven into the shared story. Everyone sees the same adventure, but only the child whose turn it is can choose.</p>
+              <p>Each player's name labels their private link and is woven into the shared story. Everyone sees the same adventure, but only the player whose turn it is can choose.</p>
               <div id="participant-links"></div>
             </div>
           </div>
         </section>
 
-        <section class="preview-section" aria-label="Child story preview">
-          <div class="preview-head"><h2>Young Adventurer's View</h2><span>Updates as you play</span></div>
-          <article class="storybook">
+        <section class="preview-section" aria-label="Player story preview">
+          <div class="preview-head"><h2>Player View</h2><span>Updates as you play</span></div>
+          <article class="storybook" id="preview-storybook">
             <div class="scene-art"><img class="generated-scene-image hidden" id="preview-image" alt="" aria-hidden="true"><span class="stars" aria-hidden="true">✦ · ✦</span><span class="scene-label" id="preview-label">THE FIRST CLUE</span><span class="storybook-emoji" id="preview-emoji" aria-hidden="true">🐉</span></div>
             <div class="story-content">
               <div class="story-meta"><span id="preview-step">CHAPTER 1 OF 10</span><span id="preview-clock">30:00 adventure</span></div>
@@ -139,7 +147,7 @@
               <h3 id="preview-title">The Moonlit Forest</h3>
               <p class="story-copy" id="preview-copy"></p>
               <p class="preview-generation-note hidden" id="preview-generation-note"></p>
-              <div class="preview-activity"><strong>Try This Together</strong><p id="preview-activity"></p></div>
+              <div class="preview-activity"><strong id="preview-activity-title">Try This Together</strong><p id="preview-activity"></p></div>
               <p class="choice-guidance preview-guidance" id="preview-guidance" role="status" aria-live="polite"></p>
               <div class="choice-list" id="preview-choices"></div>
             </div>

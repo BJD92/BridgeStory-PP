@@ -28,7 +28,7 @@
     data.active_turn_label = typeof data.active_turn_label === "string" ?
       data.active_turn_label :
       previousTurnSlot === data.active_turn_slot && typeof previousTurnLabel === "string" ?
-        previousTurnLabel : "Child " + (data.active_turn_slot + 1);
+      previousTurnLabel : "Player " + (data.active_turn_slot + 1);
     data.is_my_turn = data.participant_slot === data.active_turn_slot;
     return data;
   }
@@ -47,27 +47,35 @@
 
   function render() {
     if (!story) return;
+    var adultAudience = story.audience === "adult";
     var count = window.StoryBridge.chapterCount(story);
     var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
     var scene = window.StoryBridge.sceneForChapter(story, chapter);
     $("child-message").classList.add("hidden");
     $("child-story").classList.remove("hidden");
+    document.body.classList.toggle("adult-audience", adultAudience);
     $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended));
     $("active-story-content").classList.toggle("hidden", Boolean(!story.started && !story.ended));
     var waitingForGroup = Number(story.participant_count) > 1 && !story.started && !story.ended;
     if (waitingForGroup) {
-      $("start-title").textContent = story.participant_ready ? "You're ready!" : "Let's get everyone ready!";
+      $("start-title").textContent = story.participant_ready ?
+        (adultAudience ? "You're ready." : "You're ready!") :
+        (adultAudience ? "Ready when you are" : "Let's get everyone ready!");
       $("start-instructions").textContent = story.participant_ready ?
-        "Your grown-up will start the shared adventure. Hang tight!" :
-        "Tap when you're ready. Your grown-up will start the shared adventure.";
-      $("child-start").textContent = story.participant_ready ? "✓  You're Ready!" : "✨  I'm Ready!  ✨";
+        "Your Game Master will start the shared adventure. Hang tight!" :
+        "Mark yourself ready. Your Game Master will start the shared adventure.";
+      $("child-start").textContent = adultAudience ?
+        (story.participant_ready ? "Ready ✓" : "I'm Ready") :
+        (story.participant_ready ? "✓  You're Ready!" : "✨  I'm Ready!  ✨");
       $("start-note").textContent = story.participant_ready ?
-        "Waiting for your grown-up to start" : "Tap to let your grown-up know you're ready";
+        "Waiting for the Game Master to start" : "Let the Game Master know you're ready";
     } else {
-      $("start-title").textContent = "Ready to step inside?";
-      $("start-instructions").textContent = "Your story is waiting. Tap below to start the adventure timer and begin together.";
-      $("child-start").textContent = "✨  Start the Adventure  ✨";
-      $("start-note").textContent = "The timer begins when you tap";
+      $("start-title").textContent = adultAudience ? "Ready to begin?" : "Ready to step inside?";
+      $("start-instructions").textContent = adultAudience ?
+        "Your adventure is ready. Start the timer when your group is ready." :
+        "Your story is waiting. Tap below to start the adventure timer and begin together.";
+      $("child-start").textContent = adultAudience ? "Start the Adventure" : "✨  Start the Adventure  ✨";
+      $("start-note").textContent = adultAudience ? "The timer begins when you start" : "The timer begins when you tap";
     }
     $("child-start").disabled = Boolean(story.ended || busy || timerAtZeroSync ||
       (waitingForGroup && story.participant_ready));
@@ -79,14 +87,16 @@
     document.querySelector(".quest-progress .track").setAttribute("aria-valuenow", chapter + 1);
     document.querySelector(".quest-progress .track").setAttribute("aria-valuemax", count);
     window.StoryBridge.showChapterImage($("child-image"), story, chapter);
-    $("child-scene-label").textContent = "🌙  " + scene.place;
+    $("child-scene-label").textContent = (adultAudience ? "◆  " : "🌙  ") + scene.place;
     $("child-emoji").textContent = scene.emoji;
     $("child-chapter-label").textContent = window.StoryBridge.chapterName(story, chapter).toUpperCase();
     $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
+    $("activity-title").textContent = adultAudience ? "Discuss at the Table" : "Try This Together";
+    $("read-aloud").textContent = adultAudience ? "🔊  Read aloud" : "🔊  Read to me";
     $("child-pause").textContent = story.ended ?
-      (story.ended_by_parent ? "Adventure ended" : "✓  Complete") :
+      (story.ended_by_parent ? "Ended by Game Master" : "✓  Complete") :
       story.paused ? (story.started ? "▶  Resume" : "▶  Start") : "Ⅱ  Pause";
     $("child-pause").disabled = Boolean(story.ended || busy || timerAtZeroSync);
     $("child-choice-area").replaceChildren();
@@ -102,10 +112,10 @@
       title.textContent = story.ended_by_parent ? "Adventure ended" : "Quest complete!";
       var text = document.createElement("p");
       text.textContent = story.ended_by_parent ?
-        "Your grown-up ended this adventure. Ask them to start a new one when you're ready." :
+        "Your Game Master ended this adventure. Ask them to start a new one when you're ready." :
         Number(story.participant_count) > 1 ?
-          "You made the forest shine together! What a wonderful adventure you created." :
-          "You made the forest shine, " + story.hero + ". What a wonderful adventure you created together.";
+          "You shaped the adventure together. What a journey you created." :
+          "You shaped the adventure, " + story.hero + ". What a journey you created together.";
       ending.append(emoji, title, text);
       $("ending-area").appendChild(ending);
       updateChoiceGuidance();
@@ -137,7 +147,7 @@
     if (document.hidden || !token) return;
     var result = await client.rpc("get_child_adventure", { p_token: token });
     if (result.error) {
-      showMessage("This adventure link isn't available.", "Ask your grown-up to create a fresh private story link.");
+      showMessage("This adventure link isn't available.", "Ask your Game Master to create a fresh private player link.");
       return;
     }
     if (result.data) {
@@ -156,6 +166,7 @@
         incoming.choice_override !== story.choice_override ||
         incoming.participant_ready !== story.participant_ready ||
         incoming.chapter_count !== story.chapter_count ||
+        incoming.audience !== story.audience ||
         incoming.is_my_turn !== story.is_my_turn ||
         incoming.active_turn_slot !== story.active_turn_slot ||
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
@@ -305,13 +316,13 @@
       });
     } catch (error) {
       busy = false;
-      window.StoryBridge.toast("The next story moment couldn't be created. Ask your grown-up to try again.");
+      window.StoryBridge.toast("The next story moment couldn't be created. Ask your Game Master to try again.");
       render();
       return;
     }
     busy = false;
     if (result.error) {
-      window.StoryBridge.toast("The next story moment couldn't be created. Ask your grown-up to try again.");
+      window.StoryBridge.toast("The next story moment couldn't be created. Ask your Game Master to try again.");
       render();
       return;
     }
@@ -326,7 +337,8 @@
       return;
     }
     window.speechSynthesis.cancel();
-    var utterance = new SpeechSynthesisUtterance($("child-narrative").textContent + " Try this together: " + $("child-activity").textContent);
+    var activityLead = story && story.audience === "adult" ? "Discuss at the table: " : "Try this together: ";
+    var utterance = new SpeechSynthesisUtterance($("child-narrative").textContent + " " + activityLead + $("child-activity").textContent);
     utterance.rate = 0.9;
     utterance.pitch = 1.05;
     window.speechSynthesis.speak(utterance);
@@ -339,10 +351,10 @@
   try {
     client = window.StoryBridge.getClient();
     if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
-      showMessage("Are You Ready for an Adventure??", "Ask your grown-up to share the private link for your adventure.");
+      showMessage("Ready for an adventure?", "Ask your Game Master to share your private player link.");
     } else {
       refresh().catch(function () {
-        showMessage("Couldn't load your adventure.", "Check your internet connection and ask your grown-up for help.");
+        showMessage("Couldn't load your adventure.", "Check your internet connection and ask your Game Master for help.");
       }).then(function () {
         if (poller === null) {
           poller = window.setInterval(function () {

@@ -10,6 +10,14 @@
     { emoji: "💎", place: "The secret grove", title: "The Thing They Were Seeking" },
     { emoji: "🌈", place: "The forest festival", title: "And the Forest Glowed" }
   ];
+  var adultScenes = [
+    { emoji: "🗺️", place: "The sealed invitation", title: "An Unsettled Beginning" },
+    { emoji: "🌫️", place: "The border crossing", title: "A Necessary Alliance" },
+    { emoji: "🕯️", place: "The archive below", title: "Evidence and Motive" },
+    { emoji: "⚖️", place: "The council chamber", title: "A Difficult Choice" },
+    { emoji: "🔑", place: "The hidden passage", title: "The Cost of Truth" },
+    { emoji: "🌅", place: "After the reckoning", title: "What Comes Next" }
+  ];
   var toneLines = {
     wonder: ["Magic shimmered softly in the air.", "A sprinkle of stardust danced around them.", "The forest hummed a curious, happy tune."],
     mystery: ["Something nearby made a tiny, curious rustle.", "A trail of clues seemed to lead deeper in.", "The quiet forest held one more secret."],
@@ -23,6 +31,14 @@
     ["A clock!", "Ask the owl for another clue"],
     ["Offer the hedgehog a crunchy apple", "Sing a soft, sleepy lullaby"],
     ["Have a moonlit picnic together", "Make a thank-you lantern for the forest"]
+  ];
+  var adultChoices = [
+    ["Examine the invitation for hidden signs", "Ask the envoy who sent it"],
+    ["Offer a temporary alliance", "Hear each side separately first"],
+    ["Confront the witness with the record", "Verify the dates with another source"],
+    ["Protect the vulnerable group first", "Secure the evidence before acting"],
+    ["Publish the full account", "Give those involved a chance to respond"],
+    ["Rebuild trust through a shared plan", "Leave room for each side to choose its next step"]
   ];
   var chapterActivities = [
     "Take turns naming three things Harlow might see, hear, or smell in the moonlit clearing. Then invent a gentle signal to call a character from the story and act it out together.",
@@ -41,11 +57,15 @@
   }
 
   function chapterName(story, index) {
-    if (index === chapterCount(story) - 1) return "The Happy Ending";
+    if (index === chapterCount(story) - 1) return story && story.audience === "adult" ? "The Conclusion" : "The Happy Ending";
     return index < chapterNames.length - 1 ? chapterNames[index] : ("Story Moment " + (index + 1));
   }
 
   function sceneForChapter(story, index) {
+    if (story && story.audience === "adult") {
+      if (index === chapterCount(story) - 1) return adultScenes[adultScenes.length - 1];
+      return adultScenes[index % (adultScenes.length - 1)];
+    }
     if (index === chapterCount(story) - 1) return scenes[scenes.length - 1];
     return scenes[index % (scenes.length - 1)];
   }
@@ -104,10 +124,10 @@
     var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
     if (chapter === count - 1) return "Enjoy this final story moment. The adventure ends when the timer reaches zero.";
     if (story.is_my_turn === false) {
-      return "It's " + (story.active_turn_label || ("Child " + (activeTurnSlot(story) + 1))) +
+      return "It's " + (story.active_turn_label || ("Player " + (activeTurnSlot(story) + 1))) +
         "'s turn to choose. Enjoy the story together!";
     }
-    if (story.choice_override) return "Your grown-up unlocked this choice. Choose how the adventure continues.";
+    if (story.choice_override) return "Your Game Master unlocked this choice. Choose how the adventure continues.";
     if (!story.started) return "Start the timer to begin this three-minute story moment.";
     var remaining = secondsUntilNextChoice(story);
     if (remaining > 0) {
@@ -176,6 +196,7 @@
     var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story && story.chapter) || 0));
     var chapter = generatedChapter(story, index);
     if (chapter && Array.isArray(chapter.choices) && chapter.choices.length === 2) return chapter.choices;
+    if (story && story.audience === "adult") return adultChoices[index % adultChoices.length];
     return choices[index % choices.length];
   }
 
@@ -183,6 +204,17 @@
     var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story && story.chapter) || 0));
     var generated = generatedChapter(story, index);
     if (generated && typeof generated.activity === "string") return generated.activity;
+    if (story && story.audience === "adult") {
+      var adultActivities = [
+        "What detail in the premise seems most important, and what might it suggest about the people involved?",
+        "What does each side gain from this alliance, and what might make it fragile?",
+        "Which piece of evidence feels most reliable? What alternative explanation should the group consider?",
+        "What values are in tension here, and what consequence would your choice accept?",
+        "What truth should be shared, and who might be affected by revealing it?",
+        "What should the group carry forward from this outcome?"
+      ];
+      return adultActivities[index % adultActivities.length];
+    }
     var hero = story && story.hero ? story.hero : "the young hero";
     var activityIndex = index === chapterCount(story) - 1 ?
       chapterActivities.length - 1 : index % (chapterActivities.length - 1);
@@ -190,17 +222,31 @@
   }
 
   function sceneText(story) {
-    var hero = story.hero || "Young hero";
+    var adultAudience = story.audience === "adult";
+    var hero = story.hero || (adultAudience ? "The protagonist" : "Young hero");
     var concept = story.concept || defaultConcept;
     var tone = toneLines[story.tone] ? story.tone : "wonder";
     var index = Math.max(0, Math.min(chapterCount(story) - 1, Number(story.chapter) || 0));
     var choiceIndex = Number.isInteger(story.last_choice_index) ? story.last_choice_index : null;
     var previousChapter = generatedChapter(story, Math.max(0, index - 1));
     var previousChoices = previousChapter && Array.isArray(previousChapter.choices) ?
-      previousChapter.choices : choices[Math.max(0, index - 1) % choices.length];
+      previousChapter.choices : story.audience === "adult" ?
+        adultChoices[Math.max(0, index - 1) % adultChoices.length] :
+        choices[Math.max(0, index - 1) % choices.length];
     var lead = choiceIndex === null ? "" : hero + " chose to " + previousChoices[choiceIndex].toLowerCase() + ". ";
     var generated = generatedChapter(story, index);
     if (generated && typeof generated.scene === "string") return generated.scene;
+    if (adultAudience) {
+      var adultParagraphs = [
+        hero + " had expected a quiet evening, but " + concept + " had changed the balance of things. A sealed invitation lay beside the fire, marked with a crest no one in the room recognized. The others offered explanations; none quite fit. Rather than settle on the first answer, " + hero + " studied the seal and asked who stood to benefit from the timing. A knock sounded at the door.",
+        lead + "The road ahead was open, though the people waiting at its end had reasons to distrust one another. " + hero + " listened for what each left unsaid and weighed the cost of bringing them together. A practical compromise might buy time; a direct challenge could expose the truth sooner. The decision would shape more than the next few hours.",
+        lead + "In the archive, a record contradicted the account everyone had accepted. Its author had vanished, while the person named in its pages was still close enough to answer questions. " + hero + " compared dates, signatures, and motive, looking for the smallest detail that could distinguish an honest mistake from a deliberate lie.",
+        lead + "The council offered two workable plans, each protecting something important and putting something else at risk. " + hero + " asked who would bear the consequences if the plan failed. For a moment, the room fell quiet. No option was clean, but the group could still choose openly and decide what safeguards to put in place.",
+        lead + "Behind the hidden passage, the missing account finally made sense. It explained the crisis but did not excuse every choice that had led there. " + hero + " could reveal the full record now, or give the people involved a chance to respond first. Either way, trust would have to be rebuilt through actions.",
+        lead + "By morning, the immediate crisis had passed, though its consequences were only beginning. The group compared what had changed, who still needed support, and which promises should be kept. " + hero + " looked toward the road ahead with a clearer sense of what the others valued—and of what they were prepared to stand for."
+      ];
+      return adultParagraphs[index % adultParagraphs.length];
+    }
     var paragraphs = [
       hero + " was ready for an adventure: " + concept + " In the moonlit woods, a little dragon named Pip fluttered between the ferns. Pip's moonstone was missing, and without it the forest's lantern flowers would soon go dark. " + hero + " paused to listen: leaves whispered overhead, a brook tinkled nearby, and tiny silver footprints curved around a tree. Pip looked hopeful as " + hero + " studied the clues. " + toneLines[tone][0] + " What should " + hero + " do first?",
       lead + "A fox with a bright blue scarf appeared beside the brook. It had seen a silver sparkle bobbing downstream, but the stepping stones were slippery and the water swirled around them. The fox offered to help. Pip tested the nearest stone with one careful paw while " + hero + " looked for a safe route. On the far bank, a faint trail of glitter disappeared between the trees. " + toneLines[tone][1] + " How will they cross?",

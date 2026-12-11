@@ -277,6 +277,28 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .dark-theme .ending-card p { color: #f1eafa; }
 .dark-theme .preview-activity { border-color: #ffffff32; background: #251f56b8; color: #ffe18c; }
 .dark-theme .preview-activity p { color: #e4e6ff; }
+.dark-theme .storybook.adult-audience { border-color: #c1a77a66; }
+.dark-theme .storybook.adult-audience .scene-art { background: linear-gradient(145deg, #182a38, #475360 58%, #9a7555); }
+.dark-theme .storybook.adult-audience .story-content { background: linear-gradient(180deg, #282b38, #1d2730); }
+.dark-theme .storybook.adult-audience .story-meta span:first-child { color: #dfc28a; }
+.dark-theme .storybook.adult-audience .story-progress > span { background: linear-gradient(90deg, #6bb9a8, #c0a271); }
+.dark-theme .storybook.adult-audience .choice { background: #ffffff0c; border-color: #c1a77a66; }
+.dark-theme .storybook.adult-audience .choice:hover { background: #ffffff1a; border-color: #dfc28a; }
+.child-body.dark-theme.adult-audience .child-card { background: linear-gradient(160deg, #282b38, #1d2730); border-color: #c1a77a55; }
+.child-body.dark-theme.adult-audience .child-illustration { background: linear-gradient(145deg, #182a38, #475360 58%, #9a7555); }
+.child-body.dark-theme.adult-audience .child-illustration::before { background: #344a4b; }
+.child-body.dark-theme.adult-audience .child-illustration::after { background: #263b45; }
+.child-body.dark-theme.adult-audience .chapter-label { color: #8bc7b7; }
+.child-body.dark-theme.adult-audience .activity-card { background: linear-gradient(125deg, #303541, #25363b); border-color: #8a795c; box-shadow: inset 4px 0 #c6a974; }
+.child-body.dark-theme.adult-audience .activity-card h2,
+.child-body.dark-theme.adult-audience .choice-guidance { color: #dfc28a; }
+.child-body.dark-theme.adult-audience .child-choice { background: linear-gradient(120deg, #303541, #25363b); border-color: #8a795c; }
+.child-body.dark-theme.adult-audience .child-choice:hover { background: linear-gradient(120deg, #414654, #30484a); border-color: #b6a17a; }
+.child-body.dark-theme.adult-audience .adventure-start { background: linear-gradient(125deg, #303541, #25363b 58%, #34484a); border-color: #8a795c; grid-template-columns: minmax(0, 1fr); border-radius: 15px; }
+.child-body.dark-theme.adult-audience .button-start { background: linear-gradient(115deg, #536a78, #9a7555); grid-column: 1; border-radius: 12px; }
+.child-body.dark-theme.adult-audience .start-magic { display: none; }
+.child-body.dark-theme.adult-audience .start-copy h2 { color: #dfc28a; }
+.child-body.dark-theme.adult-audience .start-note { grid-column: 1; }
 .dark-theme .landing-art { background: linear-gradient(145deg, #426bd9, #a557d4 55%, #f184a4); border: 1px solid #ffffff4d; box-shadow: 0 18px 45px #805cff45; }
 .dark-theme .landing-art img { filter: drop-shadow(0 8px 14px #13133a75); }
 .dark-theme .landing-note { color: #e5e0ff; background: #28234fcc; border: 1px solid #ffffff30; }

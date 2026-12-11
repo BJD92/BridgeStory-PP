@@ -50,7 +50,10 @@
     var names = participants.filter(function (participant) {
       return participant.name;
     }).map(function (participant) {
-      return participant.name + " (" + (participant.gender === "boy" ? "boy" : "girl") + " illustrations)";
+      var appearance = participant.gender === "boy" ?
+        ($("story-audience").value === "adult" ? "man" : "boy") :
+        ($("story-audience").value === "adult" ? "woman" : "girl");
+      return participant.name + " (" + appearance + " illustrations)";
     });
     $("player-summary-title").textContent = currentSession ?
       "Players locked for this adventure" :
@@ -65,7 +68,7 @@
       playersConfirmed = true;
       updateParticipantFields();
       setMessage("studio-message", "Player details confirmed. Continue with the story settings.", true);
-      $("story-tone").focus();
+      $("story-audience").focus();
     } catch (error) {
       setMessage("player-setup-message", error.message);
       var firstNameInput = $("participant-name-0");
@@ -76,11 +79,12 @@
   function renderParticipantNameFields(locked) {
     var container = $("participant-name-inputs");
     var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
+    var adultAudience = $("story-audience").value === "adult";
     container.replaceChildren();
     $("participant-names-note").textContent = currentSession ?
       "Player names, illustration choices, and links are set for this adventure. Start a new session to change them." :
-      count === 1 ? "Enter a name and choose how the child should appear in illustrations." :
-      "Enter a unique name and choose boy or girl for each child's illustrations.";
+      count === 1 ? "Enter a player name and choose how they should appear in illustrations." :
+      "Enter a unique name and choose an illustration style for every player.";
     if (!Number.isSafeInteger(count) || count < 1 || count > maximumParticipants) return;
     while (participantValues.length < count) participantValues.push({ name: "", gender: "girl" });
 
@@ -91,7 +95,7 @@
       var nameLabel = document.createElement("label");
       nameLabel.className = "field-label";
       nameLabel.htmlFor = "participant-name-" + index;
-      nameLabel.textContent = count === 1 ? "Name for the story" : "Child " + (index + 1) + " name";
+      nameLabel.textContent = count === 1 ? "Name for the story" : "Player " + (index + 1) + " name";
       var nameInput = document.createElement("input");
       nameInput.id = "participant-name-" + index;
       nameInput.type = "text";
@@ -112,10 +116,10 @@
       var genderLabel = document.createElement("label");
       genderLabel.className = "field-label";
       genderLabel.htmlFor = "participant-gender-" + index;
-      genderLabel.textContent = count === 1 ? "Illustrate as" : "Illustrate Child " + (index + 1) + " as";
+      genderLabel.textContent = count === 1 ? "Illustration appearance" : "Player " + (index + 1) + " illustration appearance";
       var genderSelect = document.createElement("select");
       genderSelect.id = "participant-gender-" + index;
-      [["girl", "Girl"], ["boy", "Boy"]].forEach(function (option) {
+      [["girl", adultAudience ? "Woman" : "Girl"], ["boy", adultAudience ? "Man" : "Boy"]].forEach(function (option) {
         var element = document.createElement("option");
         element.value = option[0];
         element.textContent = option[1];
@@ -138,7 +142,7 @@
   function getParticipants() {
     var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
     if (!Number.isSafeInteger(count) || count < 1 || count > maximumParticipants) {
-      throw new Error("Choose a whole number of children between 1 and " + maximumParticipants + ".");
+      throw new Error("Choose a whole number of players between 1 and " + maximumParticipants + ".");
     }
     var participants = [];
     var normalizedNames = new Set();
@@ -146,16 +150,16 @@
       var input = $("participant-name-" + index);
       var name = input ? input.value.trim() : "";
       if (!name || name.length > 24) {
-        throw new Error("Enter a name of 1 to 24 characters for every child.");
+        throw new Error("Enter a name of 1 to 24 characters for every player.");
       }
       var normalizedName = name.toLocaleLowerCase();
       if (normalizedNames.has(normalizedName)) {
-        throw new Error("Each child needs a different name so their private links are easy to tell apart.");
+        throw new Error("Each player needs a different name so their private links are easy to tell apart.");
       }
       normalizedNames.add(normalizedName);
       var gender = $("participant-gender-" + index).value;
       if (gender !== "girl" && gender !== "boy") {
-        throw new Error("Choose boy or girl for every child's illustrations.");
+        throw new Error("Choose an illustration gender for every player.");
       }
       participants.push({ name: name, gender: gender });
     }
@@ -205,6 +209,7 @@
       participants: participants,
       hero_gender: participants[0].gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
+      audience: $("story-audience").value,
       tone: $("story-tone").value,
       chapter_count: count,
       participant_count: participantCount === undefined ? participants.length : participantCount,
@@ -229,6 +234,7 @@
         participants: values.participants,
         hero_gender: values.hero_gender,
         concept: values.concept,
+        audience: values.audience,
         tone: values.tone,
         chapter_count: values.chapter_count
       }
@@ -284,10 +290,12 @@
       hero: firstName || "Young hero",
       hero_gender: firstGenderInput ? firstGenderInput.value : currentSession.hero_gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
+      audience: $("story-audience").value,
       tone: $("story-tone").value
     });
     var changed = draft.hero !== currentSession.hero || draft.concept !== currentSession.concept ||
-      draft.hero_gender !== currentSession.hero_gender || draft.tone !== currentSession.tone;
+      draft.hero_gender !== currentSession.hero_gender || draft.audience !== currentSession.audience ||
+      draft.tone !== currentSession.tone;
     if (changed) {
       draft.generated_story = null;
       draft.isDraft = true;
@@ -303,6 +311,8 @@
     var count = window.StoryBridge.chapterCount(story);
     var index = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
     var scene = window.StoryBridge.sceneForChapter(story, index);
+    $("preview-storybook").classList.toggle("adult-audience", story.audience === "adult");
+    $("preview-activity-title").textContent = story.audience === "adult" ? "Discuss at the Table" : "Try This Together";
     window.StoryBridge.showChapterImage($("preview-image"), story, index);
     $("preview-emoji").textContent = scene.emoji;
     $("preview-label").textContent = window.StoryBridge.chapterName(story, index).toUpperCase();
@@ -335,7 +345,7 @@
 
   function participantNameForSlot(slot) {
     var participant = childParticipants.find(function (item) { return item.slot === slot; });
-    return participant ? participant.label : "Child " + (slot + 1);
+    return participant ? participant.label : "Player " + (slot + 1);
   }
 
   function updatePreviewGuidance(story) {
@@ -428,7 +438,7 @@
 
     var waitingForReady = !currentSession.started && !allReady;
     $("toggle-timer").textContent = currentSession.ended ?
-      (currentSession.ended_by_parent ? "Adventure ended" : "Adventure complete") :
+      (currentSession.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
       waitingForReady ? "Waiting for everyone" :
       currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") : "Pause timer";
     $("toggle-timer").disabled = Boolean(currentSession.ended || timerAtZeroSync || waitingForReady);
@@ -472,7 +482,7 @@
       Number(story.chapter) < window.StoryBridge.chapterCount(story) - 1 ?
       " · " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn" : "";
     $("session-status").textContent = (story.ended ?
-      (story.ended_by_parent ? "Ended by parent" : "Adventure complete") :
+      (story.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
       story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin") + turnLabel;
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("toggle-timer").textContent = story.ended ?
@@ -488,9 +498,7 @@
       Number(story.chapter) >= window.StoryBridge.chapterCount(story) - 1 ||
       story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
     renderParticipantReadiness();
-    $("preview-generation-note").textContent = "";
-    $("preview-generation-note").classList.add("hidden");
-    showPreview(story);
+    previewDraft();
   }
 
   function stopLocalTimer() {
@@ -697,6 +705,7 @@
         hero: values.hero,
         hero_gender: values.hero_gender,
         concept: values.concept,
+        audience: values.audience,
         tone: values.tone,
         chapter_count: values.chapter_count,
         participant_count: values.participant_count,
@@ -741,7 +750,7 @@
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
       stopLocalTimer();
-      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each child their private link.", true);
+      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each player's private link.", true);
     } catch (error) {
       var message = error.message || "Couldn't create the session.";
       if (generatedStory) {
@@ -845,7 +854,7 @@
     }).length;
     var participantCount = Number(currentSession.participant_count);
     var message = readyCount + " of " + participantCount +
-      " children are ready. Start the shared adventure timer anyway?";
+      " players are ready. Start the shared adventure timer anyway?";
     if (!window.confirm(message)) return;
     return startTimer(true);
   }
@@ -893,7 +902,7 @@
       $("toggle-timer").disabled = true;
       $("unlock-choice").disabled = true;
       $("update-session").disabled = true;
-      setMessage("studio-message", "Ending the current adventure on your child's screen...");
+      setMessage("studio-message", "Ending the current adventure on every player's screen...");
       try {
         var result = await client.rpc("parent_end_adventure", {
           p_session_id: sessionId
@@ -938,7 +947,7 @@
     $("create-session").disabled = false;
     $("create-session").textContent = "✦  Create Linked Adventure";
     setMessage("studio-message", sessionId ?
-      "The current adventure has ended on your child's screen. Create a new session when you're ready." :
+      "The current adventure has ended on every player's screen. Create a new session when you're ready." :
       "Create a new session when you're ready.", true);
   }
 
@@ -1023,6 +1032,10 @@
     previewDraft();
   });
   $("story-tone").addEventListener("change", function () {
+    previewDraft();
+  });
+  $("story-audience").addEventListener("change", function () {
+    updateParticipantFields();
     previewDraft();
   });
   $("child-count-input").addEventListener("input", function () {
