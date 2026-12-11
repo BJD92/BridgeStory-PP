@@ -54,25 +54,39 @@
           <div><h2>Adventure Studio</h2><p class="subcopy">AI creates the story and chapter illustrations, then adapts them to each choice.</p></div>
           </div>
           <form id="adventure-form">
+            <section id="player-setup" class="player-setup" aria-labelledby="player-setup-title">
+              <h3 id="player-setup-title">Who is playing?</h3>
+              <div class="field">
+                <label class="field-label" for="player-mode">Player mode</label>
+                <select id="player-mode">
+                  <option value="single">One child</option>
+                  <option value="multiple">Multiple children</option>
+                </select>
+              </div>
+              <div class="field hidden" id="child-count-field">
+                <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
+                <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
+              </div>
+              <div class="field" id="participant-names-field">
+                <div id="participant-name-inputs"></div>
+                <p class="tiny-note" id="participant-names-note">Enter the name to use in the story.</p>
+              </div>
+              <p class="form-message" id="player-setup-message" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button class="button button-primary" id="confirm-players" type="button">Confirm players &amp; continue</button>
+              </div>
+            </section>
+            <div class="player-summary hidden" id="player-summary" aria-live="polite">
+              <div class="player-summary-copy">
+                <strong id="player-summary-title">Players confirmed</strong>
+                <p id="player-summary-names"></p>
+              </div>
+              <button class="button button-outline" id="edit-players" type="button">Edit players</button>
+            </div>
             <div class="field">
               <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
               <p class="tiny-note">Player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
-            </div>
-            <div class="field">
-              <label class="field-label" for="player-mode">Who is playing?</label>
-              <select id="player-mode">
-                <option value="single">One child</option>
-                <option value="multiple">Multiple children</option>
-              </select>
-            </div>
-            <div class="field hidden" id="child-count-field">
-              <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
-              <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
-            </div>
-            <div class="field" id="participant-names-field">
-              <div id="participant-name-inputs"></div>
-              <p class="tiny-note" id="participant-names-note">Enter the name to use in the story.</p>
             </div>
             <div class="field-grid">
               <div class="field-grid-full"><label class="field-label" for="story-tone">Story Feeling</label>
@@ -96,9 +110,14 @@
             </div>
           </form>
           <div class="session-controls hidden" id="session-controls">
+            <section class="player-readiness hidden" id="player-readiness" aria-live="polite">
+              <div class="player-readiness-heading"><strong>Player check-in</strong><span id="readiness-summary"></span></div>
+              <div class="player-readiness-list" id="readiness-list"></div>
+            </section>
             <div class="session-summary"><span class="live-dot"></span><span id="session-status">Waiting to start</span><strong id="parent-clock">30:00</strong></div>
             <div class="form-actions">
               <button class="button button-primary" id="toggle-timer" type="button">Start timer</button>
+              <button class="button button-outline hidden" id="start-early" type="button">Start early</button>
               <button class="button button-outline" id="unlock-choice" type="button" title="Unlock this choice once; the next choice will be due after another three active minutes." disabled>Unlock Next Choice</button>
               <button class="button button-outline" id="new-session" type="button" title="End the current adventure on your child's screen and prepare a new one.">New session</button>
             </div>

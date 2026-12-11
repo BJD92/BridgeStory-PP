@@ -61,6 +61,16 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 23px; }
 .subcopy { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.5; }
 .field { margin-bottom: 18px; }
+.player-setup { margin-bottom: 16px; padding: 14px; border: 1px solid #ffffff24; border-radius: 15px; background: #17193666; }
+.player-setup h3 { margin: 0 0 12px; font-size: 14px; }
+.player-setup .field { margin-bottom: 12px; }
+.player-setup .form-actions { margin-top: 8px; }
+#confirm-players { width: 100%; }
+.player-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 10px 12px; border: 1px solid #ffffff30; border-radius: 13px; background: linear-gradient(120deg, #292458, #1c4656); }
+.player-summary-copy { min-width: 0; }
+.player-summary strong { display: block; color: #6de8d4; font-size: 11px; }
+.player-summary p { display: -webkit-box; overflow: hidden; margin: 3px 0 0; color: var(--muted); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.player-summary .button { flex: 0 0 auto; padding: 8px 10px; font-size: 10px; }
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
 .field-grid-full { grid-column: 1 / -1; }
 .field-grid input, .field-grid select { margin-top: 0; }
@@ -89,6 +99,16 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .form-actions .button-primary { flex: 1; }
 .session-controls { margin-top: 22px; padding-top: 19px; border-top: 1px solid var(--line); }
+.player-readiness { margin-bottom: 10px; padding: 10px; border: 1px solid #ffffff2a; border-radius: 12px; background: #17193666; }
+.player-readiness-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.player-readiness-heading strong { font-size: 11px; }
+.player-readiness-heading span { color: var(--muted); font-size: 9px; text-align: right; }
+.player-readiness-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px 10px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.readiness-row { display: flex; justify-content: space-between; gap: 8px; min-width: 0; font-size: 9px; line-height: 1.4; }
+.readiness-name { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.readiness-state { flex: 0 0 auto; color: var(--muted); white-space: nowrap; }
+.readiness-state.ready { color: #6de8d4; }
+.readiness-state.connected { color: #ffe28a; }
 .session-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
 .session-summary strong { margin-left: auto; color: var(--green-dark); font-size: 14px; }
 .live-dot, .timer-dot { width: 8px; height: 8px; border-radius: 50%; background: #d7ad55; box-shadow: 0 0 0 3px #d7ad5526; flex: 0 0 8px; }
@@ -337,6 +357,10 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   body.dark-theme:not(.child-body) .studio-layout { flex: 1 1 0; grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr); grid-template-rows: minmax(0, 1fr); min-height: 0; gap: clamp(10px, 1.5vw, 20px); }
   body.dark-theme:not(.child-body) .studio-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: clamp(12px, 1.8vh, 20px); }
   body.dark-theme:not(.child-body) .studio-form .panel-heading { margin-bottom: clamp(8px, 1.4vh, 15px); }
+  body.dark-theme:not(.child-body) .player-setup { margin-bottom: clamp(8px, 1vh, 12px); padding: clamp(8px, 1vh, 12px); }
+  body.dark-theme:not(.child-body) .player-setup h3 { margin-bottom: 7px; font-size: 12px; }
+  body.dark-theme:not(.child-body) .player-setup .field { margin-bottom: clamp(6px, .8vh, 9px); }
+  body.dark-theme:not(.child-body) .player-summary { margin-bottom: clamp(8px, 1vh, 12px); padding: 8px 10px; }
   body.dark-theme:not(.child-body) .studio-form h2 { font-size: clamp(15px, 1.3vw, 18px); }
   body.dark-theme:not(.child-body) .studio-form .subcopy { font-size: clamp(10px, .9vw, 12px); }
   body.dark-theme:not(.child-body) .studio-form .field { margin-bottom: clamp(6px, 1.1vh, 10px); }
@@ -358,6 +382,8 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   body.dark-theme:not(.child-body) .session-controls { position: sticky; bottom: -12px; z-index: 3; margin-top: 12px; padding: 10px 0 12px; background: linear-gradient(145deg, #25214f, #1d284d); }
   body.dark-theme:not(.child-body) .session-controls .form-actions { margin-top: 8px; }
   body.dark-theme:not(.child-body) .session-controls .form-actions .button { min-height: 34px; padding: 7px 9px; font-size: 10px; }
+  body.dark-theme:not(.child-body) .player-readiness { margin-bottom: 7px; padding: 7px; }
+  body.dark-theme:not(.child-body) .player-readiness-list { max-height: clamp(42px, 8vh, 68px); }
   body.dark-theme:not(.child-body) .share-card { margin-top: 9px; padding: 9px; }
   body.dark-theme:not(.child-body) .share-card p { margin: 3px 0 6px; font-size: 9px; }
   body.dark-theme:not(.child-body) #participant-links { max-height: clamp(48px, 11vh, 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }

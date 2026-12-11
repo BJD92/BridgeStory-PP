@@ -7,6 +7,8 @@
   var currentSession = null;
   var childToken = "";
   var childParticipants = [];
+  var participantStatuses = [];
+  var readinessError = "";
   var pollTimer = null;
   var localTimer = null;
   var lastTimerSync = 0;
@@ -16,15 +18,59 @@
   var maximumChapterCount = Math.floor(Number.MAX_SAFE_INTEGER / 180);
   var maximumParticipants = 20;
   var participantValues = [{ name: "", gender: "girl" }];
+  var playersConfirmed = false;
 
   function updateParticipantFields() {
     var multiple = $("player-mode").value === "multiple";
     var locked = Boolean(currentSession);
+    setMessage("player-setup-message", "");
     $("child-count-field").classList.toggle("hidden", !multiple);
     $("child-count-input").disabled = locked || !multiple;
     $("child-count-input").required = multiple;
     $("player-mode").disabled = locked;
     renderParticipantNameFields(locked);
+    var collapsed = locked || playersConfirmed;
+    $("player-setup").classList.toggle("hidden", collapsed);
+    $("player-summary").classList.toggle("hidden", !collapsed);
+    $("edit-players").classList.toggle("hidden", locked);
+    if (collapsed) updateParticipantSummary();
+  }
+
+  function updateParticipantSummary() {
+    var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
+    var participants = childParticipants.length ?
+      childParticipants.map(function (participant) {
+        return { name: participant.label, gender: participant.gender };
+      }) :
+      participantValues.slice(0, count);
+    if (currentSession && !participants.some(function (participant) { return participant.name; }) &&
+        currentSession.hero) {
+      participants = [{ name: currentSession.hero, gender: currentSession.hero_gender }];
+    }
+    var names = participants.filter(function (participant) {
+      return participant.name;
+    }).map(function (participant) {
+      return participant.name + " (" + (participant.gender === "boy" ? "boy" : "girl") + " illustrations)";
+    });
+    $("player-summary-title").textContent = currentSession ?
+      "Players locked for this adventure" :
+      (count === 1 ? "1 player confirmed" : count + " players confirmed");
+    $("player-summary-names").textContent = names.join(", ") ||
+      (currentSession ? "Player details are saved for this adventure." : "");
+  }
+
+  function confirmPlayers() {
+    try {
+      participantValues = getParticipants();
+      playersConfirmed = true;
+      updateParticipantFields();
+      setMessage("studio-message", "Player details confirmed. Continue with the story settings.", true);
+      $("story-tone").focus();
+    } catch (error) {
+      setMessage("player-setup-message", error.message);
+      var firstNameInput = $("participant-name-0");
+      if (firstNameInput) firstNameInput.focus();
+    }
   }
 
   function renderParticipantNameFields(locked) {
@@ -340,6 +386,81 @@
     });
   }
 
+  function renderParticipantReadiness() {
+    var groupSession = currentSession && Number(currentSession.participant_count) > 1;
+    $("player-readiness").classList.toggle("hidden", !groupSession);
+    if (!groupSession) {
+      $("start-early").classList.add("hidden");
+      return;
+    }
+
+    var expectedCount = Number(currentSession.participant_count);
+    var readyCount = participantStatuses.filter(function (participant) {
+      return Boolean(participant.ready_at);
+    }).length;
+    var onlineCount = participantStatuses.filter(function (participant) {
+      var lastSeen = Date.parse(participant.last_seen_at || "");
+      return Number.isFinite(lastSeen) && Date.now() - lastSeen < 15000;
+    }).length;
+    var allReady = participantStatuses.length === expectedCount && readyCount === expectedCount;
+    $("readiness-summary").textContent = readinessError ?
+      "Player status unavailable: " + readinessError :
+      readyCount + "/" + expectedCount + " ready · " + onlineCount + "/" + expectedCount + " connected";
+
+    var list = $("readiness-list");
+    list.replaceChildren();
+    participantStatuses.forEach(function (participant) {
+      var lastSeen = Date.parse(participant.last_seen_at || "");
+      var connected = Number.isFinite(lastSeen) && Date.now() - lastSeen < 15000;
+      var ready = Boolean(participant.ready_at);
+      var row = document.createElement("div");
+      row.className = "readiness-row";
+      var name = document.createElement("span");
+      name.className = "readiness-name";
+      name.textContent = participant.label;
+      var state = document.createElement("span");
+      state.className = "readiness-state " + (ready ? "ready" : connected ? "connected" : "");
+      state.textContent = ready ? (connected ? "Ready · online" : "Ready · offline") :
+        connected ? "Online · not ready" : "Not connected";
+      row.append(name, state);
+      list.appendChild(row);
+    });
+
+    var waitingForReady = !currentSession.started && !allReady;
+    $("toggle-timer").textContent = currentSession.ended ?
+      (currentSession.ended_by_parent ? "Adventure ended" : "Adventure complete") :
+      waitingForReady ? "Waiting for everyone" :
+      currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") : "Pause timer";
+    $("toggle-timer").disabled = Boolean(currentSession.ended || timerAtZeroSync || waitingForReady);
+    $("start-early").classList.toggle("hidden", !waitingForReady || currentSession.ended);
+    $("start-early").disabled = Boolean(endingSession || timerAtZeroSync);
+  }
+
+  async function refreshParticipantReadiness(sessionId) {
+    if (!currentSession || currentSession.id !== sessionId ||
+        Number(currentSession.participant_count) <= 1) return;
+    var result;
+    try {
+      result = await client.from("adventure_participants")
+        .select("slot,label,last_seen_at,ready_at")
+        .eq("session_id", sessionId)
+        .order("slot");
+    } catch (error) {
+      readinessError = error.message || "Connection failed.";
+      renderParticipantReadiness();
+      return;
+    }
+    if (result.error) {
+      readinessError = result.error.message;
+      renderParticipantReadiness();
+      return;
+    }
+    if (!currentSession || currentSession.id !== sessionId) return;
+    participantStatuses = result.data || [];
+    readinessError = "";
+    renderParticipantReadiness();
+  }
+
   function showSession(story) {
     currentSession = story;
     updateParticipantFields();
@@ -366,6 +487,7 @@
     $("unlock-choice").disabled = Boolean(!story.started || story.ended ||
       Number(story.chapter) >= window.StoryBridge.chapterCount(story) - 1 ||
       story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
+    renderParticipantReadiness();
     $("preview-generation-note").textContent = "";
     $("preview-generation-note").classList.add("hidden");
     showPreview(story);
@@ -414,20 +536,17 @@
     }, 1000);
   }
 
-  async function saveTimer() {
+  async function saveTimer(allowEarly) {
     if (!currentSession) return false;
-    if (!childToken) {
-      setMessage("studio-message", "Timer sync failed: create a fresh linked adventure to continue this session.");
-      return false;
-    }
     lastTimerSync = Date.now();
     var sessionId = currentSession.id;
     var result;
     try {
-      result = await client.rpc("set_child_timer", {
-        p_token: childToken,
+      result = await client.rpc("parent_set_timer", {
+        p_session_id: sessionId,
         p_remaining_seconds: currentSession.remaining_seconds,
-        p_paused: currentSession.paused
+        p_paused: currentSession.paused,
+        p_allow_early: Boolean(allowEarly)
       });
     } catch (error) {
       setMessage("studio-message", "Timer sync failed: " + error.message);
@@ -484,6 +603,7 @@
     }
     showSession(currentSession);
     if (timerModeChanged || sessionEnded) tickLocalTimer();
+    await refreshParticipantReadiness(sessionId);
   }
 
   async function selectPreviewChoice(choiceIndex) {
@@ -541,6 +661,16 @@
   async function createSession(event) {
     event.preventDefault();
     if (endingSession) return;
+    if (!playersConfirmed) {
+      try {
+        getParticipants();
+      } catch (error) {
+        setMessage("studio-message", error.message);
+        return;
+      }
+      setMessage("studio-message", "Confirm the player details before creating the adventure.");
+      return;
+    }
     setMessage("studio-message", "");
     $("create-session").disabled = true;
     $("create-session").textContent = "✦  Generating AI Adventure...";
@@ -599,6 +729,15 @@
           slot: index
         };
       });
+      participantStatuses = childParticipants.map(function (participant) {
+        return {
+          slot: participant.slot,
+          label: participant.label,
+          last_seen_at: null,
+          ready_at: null
+        };
+      });
+      readinessError = "";
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
       stopLocalTimer();
@@ -662,13 +801,53 @@
     }
   }
 
-  async function toggleTimer() {
-    if (!currentSession || currentSession.ended || endingSession || timerAtZeroSync) return;
+  async function startTimer(allowEarly) {
+    if (!currentSession || currentSession.started || currentSession.ended || endingSession || timerAtZeroSync) return;
+    var sessionId = currentSession.id;
+    var previousStarted = currentSession.started;
+    var previousPaused = currentSession.paused;
     currentSession.started = true;
-    currentSession.paused = !currentSession.paused;
+    currentSession.paused = false;
     showSession(currentSession);
     tickLocalTimer();
-    await saveTimer();
+    var saved = await saveTimer(allowEarly);
+    if (!saved && currentSession && currentSession.id === sessionId) {
+      currentSession.started = previousStarted;
+      currentSession.paused = previousPaused;
+      showSession(currentSession);
+      tickLocalTimer();
+    }
+  }
+
+  async function toggleTimer() {
+    if (!currentSession || currentSession.ended || endingSession || timerAtZeroSync) return;
+    if (!currentSession.started) {
+      return startTimer(false);
+    }
+    var sessionId = currentSession.id;
+    var previousPaused = currentSession.paused;
+    currentSession.paused = !previousPaused;
+    showSession(currentSession);
+    tickLocalTimer();
+    var saved = await saveTimer();
+    if (!saved && currentSession && currentSession.id === sessionId) {
+      currentSession.paused = previousPaused;
+      showSession(currentSession);
+      tickLocalTimer();
+    }
+  }
+
+  async function startEarly() {
+    if (!currentSession || currentSession.started || currentSession.ended ||
+        endingSession || timerAtZeroSync) return;
+    var readyCount = participantStatuses.filter(function (participant) {
+      return Boolean(participant.ready_at);
+    }).length;
+    var participantCount = Number(currentSession.participant_count);
+    var message = readyCount + " of " + participantCount +
+      " children are ready. Start the shared adventure timer anyway?";
+    if (!window.confirm(message)) return;
+    return startTimer(true);
   }
 
   async function unlockNextChoice() {
@@ -743,9 +922,12 @@
     }
     childToken = "";
     childParticipants = [];
+    participantStatuses = [];
+    readinessError = "";
     $("participant-links").replaceChildren();
     delete $("participant-links").dataset.sessionId;
     currentSession = null;
+    playersConfirmed = false;
     updateParticipantFields();
     choiceBusy = false;
     stopLocalTimer();
@@ -799,6 +981,7 @@
         if (!user) {
           currentSession = null;
           childToken = "";
+          playersConfirmed = false;
           updateParticipantFields();
           stopLocalTimer();
         } else if (pollTimer === null) {
@@ -815,12 +998,14 @@
   $("adventure-form").addEventListener("submit", createSession);
   $("update-session").addEventListener("click", updateAdventure);
   $("toggle-timer").addEventListener("click", toggleTimer);
+  $("start-early").addEventListener("click", startEarly);
   $("unlock-choice").addEventListener("click", unlockNextChoice);
   $("new-session").addEventListener("click", startNewSession);
   $("reset-fields").addEventListener("click", function () {
     $("concept").value = "";
     if (!currentSession) {
       participantValues = [];
+      playersConfirmed = false;
       updateParticipantFields();
     }
     previewDraft();
@@ -840,8 +1025,20 @@
   $("story-tone").addEventListener("change", function () {
     previewDraft();
   });
-  $("player-mode").addEventListener("change", updateParticipantFields);
-  $("child-count-input").addEventListener("input", updateParticipantFields);
+  $("child-count-input").addEventListener("input", function () {
+    playersConfirmed = false;
+    updateParticipantFields();
+  });
+  $("player-mode").addEventListener("change", function () {
+    playersConfirmed = false;
+    updateParticipantFields();
+  });
+  $("confirm-players").addEventListener("click", confirmPlayers);
+  $("edit-players").addEventListener("click", function () {
+    playersConfirmed = false;
+    updateParticipantFields();
+    $("player-mode").focus();
+  });
   $("chapter-count-input").addEventListener("input", updateDuration);
   updateParticipantFields();
   updateDuration();

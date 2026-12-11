@@ -54,7 +54,23 @@
     $("child-story").classList.remove("hidden");
     $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended));
     $("active-story-content").classList.toggle("hidden", Boolean(!story.started && !story.ended));
-    $("child-start").disabled = Boolean(story.ended || busy || timerAtZeroSync);
+    var waitingForGroup = Number(story.participant_count) > 1 && !story.started && !story.ended;
+    if (waitingForGroup) {
+      $("start-title").textContent = story.participant_ready ? "You're ready!" : "Let's get everyone ready!";
+      $("start-instructions").textContent = story.participant_ready ?
+        "Your grown-up will start the shared adventure. Hang tight!" :
+        "Tap when you're ready. Your grown-up will start the shared adventure.";
+      $("child-start").textContent = story.participant_ready ? "✓  You're Ready!" : "✨  I'm Ready!  ✨";
+      $("start-note").textContent = story.participant_ready ?
+        "Waiting for your grown-up to start" : "Tap to let your grown-up know you're ready";
+    } else {
+      $("start-title").textContent = "Ready to step inside?";
+      $("start-instructions").textContent = "Your story is waiting. Tap below to start the adventure timer and begin together.";
+      $("child-start").textContent = "✨  Start the Adventure  ✨";
+      $("start-note").textContent = "The timer begins when you tap";
+    }
+    $("child-start").disabled = Boolean(story.ended || busy || timerAtZeroSync ||
+      (waitingForGroup && story.participant_ready));
     $("timer-display").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("timer-caption").textContent = story.ended ? "ended" : story.started ? "left" : "to play";
     $("timer-dot").style.background = story.paused || !story.started ? "#d7ad55" : "#62a77b";
@@ -138,6 +154,7 @@
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
         incoming.ended_by_parent !== story.ended_by_parent ||
         incoming.choice_override !== story.choice_override ||
+        incoming.participant_ready !== story.participant_ready ||
         incoming.chapter_count !== story.chapter_count ||
         incoming.is_my_turn !== story.is_my_turn ||
         incoming.active_turn_slot !== story.active_turn_slot ||
@@ -220,6 +237,9 @@
 
   async function toggleTimer() {
     if (!story || story.ended || busy || timerAtZeroSync) return;
+    if (!story.started && Number(story.participant_count) > 1) {
+      return markReady();
+    }
     var previousStarted = story.started;
     var previousPaused = story.paused;
     busy = true;
@@ -235,6 +255,36 @@
     render();
     if (story && !story.paused && !story.ended) startLocalTimer();
     else stopLocalTimer();
+  }
+
+  async function markReady() {
+    if (!story || story.started || story.ended || story.participant_ready || busy) return;
+    busy = true;
+    render();
+    var result;
+    try {
+      result = await client.rpc("child_mark_ready", { p_token: token });
+    } catch (error) {
+      busy = false;
+      render();
+      window.StoryBridge.toast("Couldn't send your ready signal: " + error.message);
+      return;
+    }
+    if (result.error) {
+      busy = false;
+      render();
+      window.StoryBridge.toast("Couldn't send your ready signal: " + result.error.message);
+      return;
+    }
+    if (!result.data) {
+      busy = false;
+      render();
+      window.StoryBridge.toast("Couldn't send your ready signal: the server returned no readiness status.");
+      return;
+    }
+    story = applyParticipantTurn(result.data);
+    busy = false;
+    render();
   }
 
   async function choose(index) {
