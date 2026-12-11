@@ -4,6 +4,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var client = null;
   var token = new URLSearchParams(window.location.search).get("token") || "";
+  var connection = "";
+  var connectionBlocked = false;
   var story = null;
   var timer = null;
   var poller = null;
@@ -16,6 +18,27 @@
     $("child-message").querySelector("h1").textContent = title;
     $("child-message").querySelector(".lead").textContent = message;
     $("child-story").classList.add("hidden");
+  }
+
+  function connectionError(error) {
+    var message = error && error.message || "";
+    if (!/Player (link already in use|connection released|connection expired)/i.test(message)) return false;
+    connectionBlocked = true;
+    stopLocalTimer();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    story = null;
+    var inUse = /link already in use/i.test(message);
+    showMessage(inUse ? "This player link is already in use." : "Your connection has ended.",
+      inUse ?
+        "Ask your Game Master to release the connection, or wait two minutes after the other device disconnects." :
+        "Try connecting again. If another device is using your link, ask your Game Master for help.");
+    $("retry-connection").classList.remove("hidden");
+    return true;
+  }
+
+  function newConnection() {
+    connection = window.StoryBridge.makeToken();
+    window.localStorage.setItem("storybridge.connection." + token, connection);
   }
 
   function applyParticipantTurn(data) {
@@ -147,9 +170,12 @@
   }
 
   async function refresh() {
-    if (document.hidden || !token) return;
-    var result = await client.rpc("get_child_adventure", { p_token: token });
+    if (document.hidden || !token || connectionBlocked) return;
+    var requestConnection = connection;
+    var result = await client.rpc("get_child_adventure", { p_token: token, p_connection: requestConnection });
+    if (connectionBlocked || requestConnection !== connection) return;
     if (result.error) {
+      if (connectionError(result.error)) return;
       showMessage("This adventure link isn't available.", "Ask your Game Master to create a fresh private player link.");
       return;
     }
@@ -177,7 +203,8 @@
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||
         JSON.stringify(incoming.discussion_notes) !== JSON.stringify(story.discussion_notes) ||
         JSON.stringify(incoming.generated_story) !== JSON.stringify(story.generated_story);
-      if (timerModeChanged || storyChanged || (incoming.paused && incoming.remaining_seconds !== story.remaining_seconds)) {
+      if (timerModeChanged || storyChanged || !$("child-message").classList.contains("hidden") ||
+          (incoming.paused && incoming.remaining_seconds !== story.remaining_seconds)) {
         var localRemaining = story.remaining_seconds;
         story = incoming;
         if (!timerModeChanged && !incoming.paused && !incoming.ended) {
@@ -200,6 +227,7 @@
   function startLocalTimer() {
     stopLocalTimer();
     timer = window.setInterval(function () {
+      if (document.hidden) return;
       if (!story || story.paused || story.ended) {
         stopLocalTimer();
         return;
@@ -227,17 +255,21 @@
     if (!story) return false;
     lastSync = Date.now();
     var result;
+    var requestConnection = connection;
     try {
       result = await client.rpc("set_child_timer", {
         p_token: token,
         p_remaining_seconds: story.remaining_seconds,
-        p_paused: paused
+        p_paused: paused,
+        p_connection: requestConnection
       });
     } catch (error) {
       window.StoryBridge.toast("Couldn't sync the timer. Check your connection.");
       return false;
     }
+    if (connectionBlocked || requestConnection !== connection) return false;
     if (result.error) {
+      if (connectionError(result.error)) return false;
       window.StoryBridge.toast("Couldn't sync the timer. Check your connection.");
       return false;
     }
@@ -277,15 +309,24 @@
     busy = true;
     render();
     var result;
+    var requestConnection = connection;
     try {
-      result = await client.rpc("child_mark_ready", { p_token: token });
+      result = await client.rpc("child_mark_ready", { p_token: token, p_connection: requestConnection });
     } catch (error) {
       busy = false;
       render();
       window.StoryBridge.toast("Couldn't send your ready signal: " + error.message);
       return;
     }
+    if (connectionBlocked || requestConnection !== connection) {
+      busy = false;
+      return;
+    }
     if (result.error) {
+      if (connectionError(result.error)) {
+        busy = false;
+        return;
+      }
       busy = false;
       render();
       window.StoryBridge.toast("Couldn't send your ready signal: " + result.error.message);
@@ -314,9 +355,10 @@
       return;
     }
     var result;
+    var requestConnection = connection;
     try {
       result = await client.functions.invoke("story-ai", {
-        body: { action: "advance", token: token, choice_index: index }
+        body: { action: "advance", token: token, connection: requestConnection, choice_index: index }
       });
     } catch (error) {
       busy = false;
@@ -325,6 +367,7 @@
       return;
     }
     busy = false;
+    if (connectionBlocked || requestConnection !== connection) return;
     if (result.error) {
       window.StoryBridge.toast("The next story moment couldn't be created. Ask your Game Master to try again.");
       render();
@@ -351,12 +394,26 @@
   $("read-aloud").addEventListener("click", readAloud);
   $("child-start").addEventListener("click", toggleTimer);
   $("child-pause").addEventListener("click", toggleTimer);
+  $("retry-connection").addEventListener("click", function () {
+    try {
+      newConnection();
+      connectionBlocked = false;
+      $("retry-connection").classList.add("hidden");
+      refresh().catch(function () {
+        showMessage("Couldn't load your adventure.", "Check your internet connection and try again.");
+      });
+    } catch (error) {
+      showMessage("Couldn't save this connection.", "Allow browser storage and try again.");
+    }
+  });
 
   try {
     client = window.StoryBridge.getClient();
     if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
       showMessage("Ready for an adventure?", "Ask your Game Master to share your private player link.");
     } else {
+      connection = window.localStorage.getItem("storybridge.connection." + token) || "";
+      if (!/^[a-f0-9]{64}$/i.test(connection)) newConnection();
       refresh().catch(function () {
         showMessage("Couldn't load your adventure.", "Check your internet connection and ask your Game Master for help.");
       }).then(function () {

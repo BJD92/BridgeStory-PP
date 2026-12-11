@@ -54,6 +54,14 @@
           <div><h2>Game Master Studio</h2><p class="subcopy">Build a collaborative, choice-driven adventure and guide it as the story unfolds.</p></div>
           </div>
           <form id="adventure-form">
+            <div class="field">
+              <label class="field-label" for="story-audience">Story audience<small>Choose Children for mixed-age groups</small></label>
+              <select id="story-audience">
+                <option value="children">Children</option>
+                <option value="adult">Adults</option>
+              </select>
+              <p class="tiny-note">Adults: more nuanced themes, non-explicit and non-graphic.</p>
+            </div>
             <section id="player-setup" class="player-setup" aria-labelledby="player-setup-title">
               <h3 id="player-setup-title">Who is playing?</h3>
               <div class="field">
@@ -88,23 +96,13 @@
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
               <p class="tiny-note">Story audience, player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
             </div>
-            <div class="field-grid">
-              <div class="field">
-                <label class="field-label" for="story-audience">Story audience<small>Choose Children for mixed-age groups</small></label>
-                <select id="story-audience">
-                  <option value="children">Children</option>
-                  <option value="adult">Adults</option>
-                </select>
-                <p class="tiny-note">Adults: more nuanced themes, non-explicit and non-graphic.</p>
-              </div>
-              <div class="field"><label class="field-label" for="story-tone">Story Feeling</label>
-                <select id="story-tone">
-                  <option value="wonder">Wonder &amp; Magic</option>
-                  <option value="mystery">Mystery &amp; Intrigue</option>
-                  <option value="funny">Silly &amp; Surprising</option>
-                  <option value="brave">Brave &amp; Bold</option>
-                </select>
-              </div>
+            <div class="field"><label class="field-label" for="story-tone">Story Feeling</label>
+              <select id="story-tone">
+                <option value="wonder">Wonder &amp; Magic</option>
+                <option value="mystery">Mystery &amp; Intrigue</option>
+                <option value="funny">Silly &amp; Surprising</option>
+                <option value="brave">Brave &amp; Bold</option>
+              </select>
             </div>
             <div class="field">
               <label class="field-label" for="chapter-count-input">Number of chapters<small>For new adventures. Each chapter has three active minutes; updating a story keeps its original count.</small></label>

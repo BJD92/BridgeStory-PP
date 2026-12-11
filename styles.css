@@ -109,6 +109,8 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .readiness-state { flex: 0 0 auto; color: var(--muted); white-space: nowrap; }
 .readiness-state.ready { color: #6de8d4; }
 .readiness-state.connected { color: #ffe28a; }
+.readiness-release { flex: 0 0 auto; padding: 0; border: 0; background: none; color: #9ce8df; font: inherit; text-decoration: underline; cursor: pointer; }
+.readiness-release:disabled { opacity: .4; cursor: default; }
 .session-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
 .session-summary strong { margin-left: auto; color: var(--green-dark); font-size: 14px; }
 .live-dot, .timer-dot { width: 8px; height: 8px; border-radius: 50%; background: #d7ad55; box-shadow: 0 0 0 3px #d7ad5526; flex: 0 0 8px; }

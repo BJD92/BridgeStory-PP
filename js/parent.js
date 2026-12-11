@@ -499,12 +499,10 @@
   }
 
   function renderParticipantReadiness() {
-    var groupSession = currentSession && Number(currentSession.participant_count) > 1;
-    $("player-readiness").classList.toggle("hidden", !groupSession);
-    if (!groupSession) {
-      $("start-early").classList.add("hidden");
-      return;
-    }
+    var hasSession = Boolean(currentSession);
+    var groupSession = hasSession && Number(currentSession.participant_count) > 1;
+    $("player-readiness").classList.toggle("hidden", !hasSession);
+    if (!hasSession) return;
 
     var expectedCount = Number(currentSession.participant_count);
     var readyCount = participantStatuses.filter(function (participant) {
@@ -517,7 +515,8 @@
     var allReady = participantStatuses.length === expectedCount && readyCount === expectedCount;
     $("readiness-summary").textContent = readinessError ?
       "Player status unavailable: " + readinessError :
-      readyCount + "/" + expectedCount + " ready · " + onlineCount + "/" + expectedCount + " connected";
+      (groupSession ? readyCount + "/" + expectedCount + " ready · " : "") +
+        onlineCount + "/" + expectedCount + " connected";
 
     var list = $("readiness-list");
     list.replaceChildren();
@@ -532,12 +531,44 @@
       name.textContent = participant.label;
       var state = document.createElement("span");
       state.className = "readiness-state " + (ready ? "ready" : connected ? "connected" : "");
-      state.textContent = ready ? (connected ? "Ready · online" : "Ready · offline") :
-        connected ? "Online · not ready" : "Not connected";
-      row.append(name, state);
+      state.textContent = groupSession ?
+        (ready ? (connected ? "Ready · online" : "Ready · offline") :
+          connected ? "Online · not ready" : "Not connected") :
+        (connected ? "Online" : "Not connected");
+      var release = document.createElement("button");
+      release.type = "button";
+      release.className = "readiness-release";
+      release.textContent = "Release";
+      release.setAttribute("aria-label", "Release " + participant.label + "'s player connection");
+      release.disabled = !(Date.parse(participant.connection_expires_at || "") > Date.now());
+      release.addEventListener("click", async function () {
+        if (!window.confirm("Release " + participant.label + "'s connection? Their current device will be disconnected.")) return;
+        var sessionId = currentSession && currentSession.id;
+        if (!sessionId) return;
+        release.disabled = true;
+        try {
+          var result = await client.rpc("parent_release_player_connection", {
+            p_session_id: sessionId,
+            p_slot: participant.slot
+          });
+          if (result.error) throw result.error;
+          if (currentSession && currentSession.id === sessionId) {
+            await refreshParticipantReadiness(sessionId);
+            window.StoryBridge.toast(participant.label + "'s connection was released.");
+          }
+        } catch (error) {
+          release.disabled = false;
+          setMessage("studio-message", "Couldn't release the player connection: " + error.message);
+        }
+      });
+      row.append(name, state, release);
       list.appendChild(row);
     });
 
+    if (!groupSession) {
+      $("start-early").classList.add("hidden");
+      return;
+    }
     var waitingForReady = !currentSession.started && !allReady;
     $("toggle-timer").textContent = currentSession.ended ?
       (currentSession.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
@@ -549,12 +580,11 @@
   }
 
   async function refreshParticipantReadiness(sessionId) {
-    if (!currentSession || currentSession.id !== sessionId ||
-        Number(currentSession.participant_count) <= 1) return;
+    if (!currentSession || currentSession.id !== sessionId) return;
     var result;
     try {
       result = await client.from("adventure_participants")
-        .select("slot,label,last_seen_at,ready_at")
+        .select("slot,label,last_seen_at,ready_at,connection_expires_at")
         .eq("session_id", sessionId)
         .order("slot");
     } catch (error) {
@@ -755,7 +785,7 @@
     var result;
     try {
       result = await client.functions.invoke("story-ai", {
-        body: { action: "advance", token: childToken, choice_index: choiceIndex }
+        body: { action: "advance", token: childToken, choice_index: choiceIndex, as_game_master: true }
       });
     } catch (error) {
       choiceBusy = false;
