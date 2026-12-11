@@ -17,7 +17,7 @@
     <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>Connection Through Imagination</small></span></a>
     <div class="top-actions">
       <span class="secure-chip"><span aria-hidden="true">🔒</span> Parent-Only</span>
-      <button class="button button-outline hidden" id="reset-fields" type="button" aria-label="Clear story text fields" title="Clear the Story Concept and Child Name for Story fields">Reset</button>
+      <button class="button button-outline hidden" id="reset-fields" type="button" aria-label="Clear story text fields" title="Clear the Story Concept and player names">Reset</button>
       <button class="button button-outline hidden" id="sign-out" type="button">Sign out</button>
     </div>
   </header>
@@ -45,7 +45,7 @@
         <div>
           <p class="eyebrow">A little imagination goes a long way</p>
           <h1>Build a story worth stepping into.</h1>
-          <p class="lead">Shape the adventure here, then share its private link with your young adventurer.</p>
+          <p class="lead">Shape the adventure here, then share each player their private link.</p>
         </div>
       </div>
       <div class="studio-layout">
@@ -57,16 +57,24 @@
             <div class="field">
               <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
-              <p class="tiny-note">Story details, hero presentation, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid personal or sensitive information.</p>
+              <p class="tiny-note">Player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
+            </div>
+            <div class="field">
+              <label class="field-label" for="player-mode">Who is playing?</label>
+              <select id="player-mode">
+                <option value="single">One child</option>
+                <option value="multiple">Multiple children</option>
+              </select>
+            </div>
+            <div class="field hidden" id="child-count-field">
+              <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
+              <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
+            </div>
+            <div class="field" id="participant-names-field">
+              <div id="participant-name-inputs"></div>
+              <p class="tiny-note" id="participant-names-note">Enter the name to use in the story.</p>
             </div>
             <div class="field-grid">
-              <div><label class="field-label" for="hero-name">Child Name for Story</label><input id="hero-name" maxlength="24" value="Maya" required></div>
-              <div><label class="field-label" for="hero-gender">Illustrate Child As A</label>
-                <select id="hero-gender">
-                  <option value="girl">Girl</option>
-                  <option value="boy">Boy</option>
-                </select>
-              </div>
               <div class="field-grid-full"><label class="field-label" for="story-tone">Story Feeling</label>
                 <select id="story-tone">
                   <option value="wonder">Wonder &amp; Magic</option>
@@ -75,18 +83,6 @@
                   <option value="brave">Brave &amp; Bold</option>
                 </select>
               </div>
-              <div class="field-grid-full">
-                <label class="field-label" for="player-mode">Who is playing?
-                  <select id="player-mode">
-                    <option value="single">One child</option>
-                    <option value="multiple">Multiple children</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-            <div class="field hidden" id="child-count-field">
-              <label class="field-label" for="child-count-input">How many children?<small>Each child gets a private link and a fair randomized turn. Up to 20 children.</small></label>
-              <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
             </div>
             <div class="field">
               <label class="field-label" for="chapter-count-input">Number of chapters<small>For new adventures. Each chapter has three active minutes; updating a story keeps its original count.</small></label>
@@ -107,8 +103,8 @@
               <button class="button button-outline" id="new-session" type="button" title="End the current adventure on your child's screen and prepare a new one.">New session</button>
             </div>
             <div class="share-card">
-              <strong>Private child links</strong>
-              <p>Send each child their own link. Everyone sees the same adventure, but only the child whose turn it is can choose.</p>
+              <strong>Private player links</strong>
+              <p>Each child's name labels their private link and is woven into the shared story. Everyone sees the same adventure, but only the child whose turn it is can choose.</p>
               <div id="participant-links"></div>
             </div>
           </div>

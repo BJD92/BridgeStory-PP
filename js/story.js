@@ -20,10 +20,15 @@
 
   function applyParticipantTurn(data) {
     if (!story || !Number.isSafeInteger(story.participant_slot)) return data;
+    var previousTurnSlot = story.active_turn_slot;
+    var previousTurnLabel = story.active_turn_label;
     data.participant_slot = story.participant_slot;
     data.participant_label = story.participant_label;
     data.active_turn_slot = window.StoryBridge.activeTurnSlot(data);
-    data.active_turn_label = "Child " + (data.active_turn_slot + 1);
+    data.active_turn_label = typeof data.active_turn_label === "string" ?
+      data.active_turn_label :
+      previousTurnSlot === data.active_turn_slot && typeof previousTurnLabel === "string" ?
+        previousTurnLabel : "Child " + (data.active_turn_slot + 1);
     data.is_my_turn = data.participant_slot === data.active_turn_slot;
     return data;
   }
@@ -82,7 +87,9 @@
       var text = document.createElement("p");
       text.textContent = story.ended_by_parent ?
         "Your grown-up ended this adventure. Ask them to start a new one when you're ready." :
-        "You made the forest shine, " + story.hero + ". What a wonderful adventure you created together.";
+        Number(story.participant_count) > 1 ?
+          "You made the forest shine together! What a wonderful adventure you created." :
+          "You made the forest shine, " + story.hero + ". What a wonderful adventure you created together.";
       ending.append(emoji, title, text);
       $("ending-area").appendChild(ending);
       updateChoiceGuidance();

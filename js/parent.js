@@ -15,21 +15,105 @@
   var timerAtZeroSync = false;
   var maximumChapterCount = Math.floor(Number.MAX_SAFE_INTEGER / 180);
   var maximumParticipants = 20;
-
-  function getParticipantCount() {
-    if ($("player-mode").value === "single") return 1;
-    var count = Number($("child-count-input").value);
-    if (!Number.isSafeInteger(count) || count < 2 || count > maximumParticipants) {
-      throw new Error("Choose a whole number of children between 2 and " + maximumParticipants + ".");
-    }
-    return count;
-  }
+  var participantValues = [{ name: "", gender: "girl" }];
 
   function updateParticipantFields() {
     var multiple = $("player-mode").value === "multiple";
+    var locked = Boolean(currentSession);
     $("child-count-field").classList.toggle("hidden", !multiple);
-    $("child-count-input").disabled = !multiple;
+    $("child-count-input").disabled = locked || !multiple;
     $("child-count-input").required = multiple;
+    $("player-mode").disabled = locked;
+    renderParticipantNameFields(locked);
+  }
+
+  function renderParticipantNameFields(locked) {
+    var container = $("participant-name-inputs");
+    var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
+    container.replaceChildren();
+    $("participant-names-note").textContent = currentSession ?
+      "Player names, illustration choices, and links are set for this adventure. Start a new session to change them." :
+      count === 1 ? "Enter a name and choose how the child should appear in illustrations." :
+      "Enter a unique name and choose boy or girl for each child's illustrations.";
+    if (!Number.isSafeInteger(count) || count < 1 || count > maximumParticipants) return;
+    while (participantValues.length < count) participantValues.push({ name: "", gender: "girl" });
+
+    for (var index = 0; index < count; index += 1) {
+      var row = document.createElement("div");
+      row.className = "field-grid";
+      var nameField = document.createElement("div");
+      var nameLabel = document.createElement("label");
+      nameLabel.className = "field-label";
+      nameLabel.htmlFor = "participant-name-" + index;
+      nameLabel.textContent = count === 1 ? "Name for the story" : "Child " + (index + 1) + " name";
+      var nameInput = document.createElement("input");
+      nameInput.id = "participant-name-" + index;
+      nameInput.type = "text";
+      nameInput.maxLength = 24;
+      nameInput.autocomplete = "off";
+      nameInput.placeholder = "Enter a name";
+      nameInput.required = true;
+      nameInput.value = participantValues[index].name;
+      nameInput.disabled = locked;
+      nameInput.addEventListener("input", function (nameIndex) {
+        return function (event) {
+          participantValues[nameIndex].name = event.target.value;
+          previewDraft();
+        };
+      }(index));
+      nameField.append(nameLabel, nameInput);
+      var genderField = document.createElement("div");
+      var genderLabel = document.createElement("label");
+      genderLabel.className = "field-label";
+      genderLabel.htmlFor = "participant-gender-" + index;
+      genderLabel.textContent = count === 1 ? "Illustrate as" : "Illustrate Child " + (index + 1) + " as";
+      var genderSelect = document.createElement("select");
+      genderSelect.id = "participant-gender-" + index;
+      [["girl", "Girl"], ["boy", "Boy"]].forEach(function (option) {
+        var element = document.createElement("option");
+        element.value = option[0];
+        element.textContent = option[1];
+        genderSelect.appendChild(element);
+      });
+      genderSelect.value = participantValues[index].gender;
+      genderSelect.disabled = locked;
+      genderSelect.addEventListener("change", function (genderIndex) {
+        return function (event) {
+          participantValues[genderIndex].gender = event.target.value;
+          previewDraft();
+        };
+      }(index));
+      genderField.append(genderLabel, genderSelect);
+      row.append(nameField, genderField);
+      container.appendChild(row);
+    }
+  }
+
+  function getParticipants() {
+    var count = $("player-mode").value === "single" ? 1 : Number($("child-count-input").value);
+    if (!Number.isSafeInteger(count) || count < 1 || count > maximumParticipants) {
+      throw new Error("Choose a whole number of children between 1 and " + maximumParticipants + ".");
+    }
+    var participants = [];
+    var normalizedNames = new Set();
+    for (var index = 0; index < count; index += 1) {
+      var input = $("participant-name-" + index);
+      var name = input ? input.value.trim() : "";
+      if (!name || name.length > 24) {
+        throw new Error("Enter a name of 1 to 24 characters for every child.");
+      }
+      var normalizedName = name.toLocaleLowerCase();
+      if (normalizedNames.has(normalizedName)) {
+        throw new Error("Each child needs a different name so their private links are easy to tell apart.");
+      }
+      normalizedNames.add(normalizedName);
+      var gender = $("participant-gender-" + index).value;
+      if (gender !== "girl" && gender !== "boy") {
+        throw new Error("Choose boy or girl for every child's illustrations.");
+      }
+      participants.push({ name: name, gender: gender });
+    }
+    return participants;
   }
 
   function getChapterCount() {
@@ -67,15 +151,17 @@
     $("sign-out").classList.toggle("hidden", !isAuthenticated);
   }
 
-  function storyValues(chapterCount, participantCount) {
+  function storyValues(chapterCount, participantCount, savedParticipants) {
     var count = chapterCount === undefined ? getChapterCount() : chapterCount;
+    var participants = savedParticipants || getParticipants();
     return {
-      hero: $("hero-name").value.trim() || "Young hero",
-      hero_gender: $("hero-gender").value,
+      hero: participants[0].name,
+      participants: participants,
+      hero_gender: participants[0].gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       tone: $("story-tone").value,
       chapter_count: count,
-      participant_count: participantCount === undefined ? getParticipantCount() : participantCount,
+      participant_count: participantCount === undefined ? participants.length : participantCount,
       chapter: 0,
       last_choice_index: null,
       started: false,
@@ -94,6 +180,7 @@
         action: "create",
         session_id: sessionId,
         hero: values.hero,
+        participants: values.participants,
         hero_gender: values.hero_gender,
         concept: values.concept,
         tone: values.tone,
@@ -144,9 +231,12 @@
 
   function previewDraft() {
     if (!currentSession) return;
+    var firstNameInput = $("participant-name-0");
+    var firstGenderInput = $("participant-gender-0");
+    var firstName = firstNameInput ? firstNameInput.value.trim() : "";
     var draft = Object.assign({}, currentSession, {
-      hero: $("hero-name").value.trim() || "Young hero",
-      hero_gender: $("hero-gender").value,
+      hero: firstName || "Young hero",
+      hero_gender: firstGenderInput ? firstGenderInput.value : currentSession.hero_gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       tone: $("story-tone").value
     });
@@ -197,12 +287,17 @@
     updatePreviewGuidance(story);
   }
 
+  function participantNameForSlot(slot) {
+    var participant = childParticipants.find(function (item) { return item.slot === slot; });
+    return participant ? participant.label : "Child " + (slot + 1);
+  }
+
   function updatePreviewGuidance(story) {
     var previewOwnsTurn = window.StoryBridge.canChooseForSlot(story, 0);
     var turnMessage = Number(story.participant_count) > 1 &&
       Number(story.chapter) < window.StoryBridge.chapterCount(story) - 1 &&
       window.StoryBridge.activeTurnSlot(story) !== 0 ?
-      "It's Child " + (window.StoryBridge.activeTurnSlot(story) + 1) + "'s turn. Everyone can enjoy the story together." :
+      "It's " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn. Everyone can enjoy the story together." :
       window.StoryBridge.choiceGateMessage(story);
     $("preview-guidance").textContent = choiceBusy ?
       "AI is creating the next story moment and illustration..." :
@@ -247,13 +342,14 @@
 
   function showSession(story) {
     currentSession = story;
+    updateParticipantFields();
     $("session-controls").classList.remove("hidden");
     $("update-session").disabled = false;
     $("create-session").textContent = "✦  Create Another Linked Adventure";
     renderParticipantLinks(story.id);
     var turnLabel = Number(story.participant_count) > 1 && !story.ended &&
       Number(story.chapter) < window.StoryBridge.chapterCount(story) - 1 ?
-      " · Child " + (window.StoryBridge.activeTurnSlot(story) + 1) + "'s turn" : "";
+      " · " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn" : "";
     $("session-status").textContent = (story.ended ?
       (story.ended_by_parent ? "Ended by parent" : "Adventure complete") :
       story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin") + turnLabel;
@@ -458,7 +554,8 @@
       var participants = [];
       for (var slot = 0; slot < values.participant_count; slot += 1) {
         participants.push({
-          label: "Child " + (slot + 1),
+          label: values.participants[slot].name,
+          gender: values.participants[slot].gender,
           token: window.StoryBridge.makeToken()
         });
         participants[slot].child_token_hash = await window.StoryBridge.hashToken(participants[slot].token);
@@ -485,13 +582,22 @@
       var participantSetup = await client.rpc("parent_create_adventure_participants", {
         p_session_id: sessionId,
         p_participants: participants.map(function (participant) {
-          return { label: participant.label, child_token_hash: participant.child_token_hash };
+          return {
+            label: participant.label,
+            gender: participant.gender,
+            child_token_hash: participant.child_token_hash
+          };
         })
       });
       if (participantSetup.error) throw participantSetup.error;
       if (!participantSetup.data) throw new Error("The server returned no participant links.");
       childParticipants = participants.map(function (participant, index) {
-        return { label: participant.label, token: participant.token, slot: index };
+        return {
+          label: participant.label,
+          gender: participant.gender,
+          token: participant.token,
+          slot: index
+        };
       });
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
@@ -522,14 +628,22 @@
     var values;
     var previousImagePaths = imagePaths(currentSession.generated_story);
     try {
-      values = storyValues(currentSession.chapter_count, currentSession.participant_count);
+      var savedParticipants = childParticipants.map(function (participant) {
+        return { name: participant.label, gender: participant.gender };
+      });
+      if (savedParticipants.length !== Number(currentSession.participant_count)) {
+        throw new Error("The adventure's player details couldn't be loaded. Create a new adventure to continue.");
+      }
+      values = storyValues(currentSession.chapter_count, currentSession.participant_count, savedParticipants);
       setMessage("studio-message", "Generating the first story moment and illustration for the revised adventure. This may take a minute.");
       var generatedStory = await generateStory(values, currentSession.id);
       if (endingSession || !currentSession || currentSession.id !== sessionId || currentSession.ended_by_parent) {
         await removeImages(imagePaths(generatedStory), sessionId);
         return;
       }
-      var update = Object.assign(values, { parent_id: user.id, generated_story: generatedStory });
+      var updateValues = Object.assign({}, values);
+      delete updateValues.participants;
+      var update = Object.assign(updateValues, { parent_id: user.id, generated_story: generatedStory });
       var result;
       result = await client.from("adventure_sessions").update(update).eq("id", currentSession.id).select("*").single();
       if (result.error) throw result.error;
@@ -632,6 +746,7 @@
     $("participant-links").replaceChildren();
     delete $("participant-links").dataset.sessionId;
     currentSession = null;
+    updateParticipantFields();
     choiceBusy = false;
     stopLocalTimer();
     timerAtZeroSync = false;
@@ -684,6 +799,7 @@
         if (!user) {
           currentSession = null;
           childToken = "";
+          updateParticipantFields();
           stopLocalTimer();
         } else if (pollTimer === null) {
           pollTimer = window.setInterval(pollSession, 3000);
@@ -703,21 +819,20 @@
   $("new-session").addEventListener("click", startNewSession);
   $("reset-fields").addEventListener("click", function () {
     $("concept").value = "";
-    $("hero-name").value = "";
+    if (!currentSession) {
+      participantValues = [];
+      updateParticipantFields();
+    }
     previewDraft();
     setMessage("studio-message", "");
-    window.StoryBridge.toast("Story Concept and Child Name for Story fields cleared. The saved adventure is unchanged.");
+    window.StoryBridge.toast(currentSession ?
+      "Story Concept cleared. The saved adventure is unchanged." :
+      "Story Concept, player names, and illustration choices cleared.");
   });
   $("sign-out").addEventListener("click", async function () {
     var result = await client.auth.signOut();
     if (result.error) setMessage("auth-message", result.error.message);
     else window.location.reload();
-  });
-  $("hero-name").addEventListener("input", function () {
-    previewDraft();
-  });
-  $("hero-gender").addEventListener("change", function () {
-    previewDraft();
   });
   $("concept").addEventListener("input", function () {
     previewDraft();
@@ -726,6 +841,7 @@
     previewDraft();
   });
   $("player-mode").addEventListener("change", updateParticipantFields);
+  $("child-count-input").addEventListener("input", updateParticipantFields);
   $("chapter-count-input").addEventListener("input", updateDuration);
   updateParticipantFields();
   updateDuration();
