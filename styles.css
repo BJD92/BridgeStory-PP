@@ -55,6 +55,7 @@ input, textarea, select { width: 100%; color: var(--ink); background: #fff; bord
 input, select { height: 44px; }
 textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 #auth-form input { margin-bottom: 16px; }
+.auth-switch { margin-top: 12px; }
 .tiny-note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 16px 0 0; }
 .form-message { color: #9c4a37; font-size: 11px; line-height: 1.5; min-height: 16px; margin: 7px 0; }
 .form-message.success { color: var(--green-dark); }

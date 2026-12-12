@@ -4,6 +4,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var client = null;
   var user = null;
+  var authMode = "sign-in";
+  var authBusy = false;
   var currentSession = null;
   var childToken = "";
   var childParticipants = [];
@@ -1676,30 +1678,62 @@
 
   async function authenticate(event) {
     event.preventDefault();
+    if (authBusy || !client) return;
+    authBusy = true;
+    $("sign-in").disabled = true;
+    $("auth-switch").disabled = true;
     setMessage("auth-message", "");
     var email = $("email").value.trim();
     var password = $("password").value;
-    var result;
     try {
-      result = await client.auth.signInWithPassword({ email: email, password: password });
+      var result = authMode === "sign-up" ?
+        await client.auth.signUp({
+          email: email,
+          password: password,
+          options: { emailRedirectTo: new URL(window.location.pathname, window.location.origin).href }
+        }) :
+        await client.auth.signInWithPassword({ email: email, password: password });
+      if (result.error) throw result.error;
+      if (authMode === "sign-up" && !result.data.session) {
+        $("password").value = "";
+        setMessage("auth-message", "If an account can be created, check your email for a confirmation link, then sign in.", true);
+        return;
+      }
+      if (!result.data.session || !result.data.session.user) {
+        throw new Error("No signed-in session was returned. Please try signing in.");
+      }
+      user = result.data.session.user;
+      setAuthenticated(true);
+      setMessage("auth-message", "");
+      if (pollTimer === null) pollTimer = window.setInterval(pollSession, 3000);
     } catch (error) {
       setMessage("auth-message", error.message || "Couldn't connect to Supabase.");
-      return;
+    } finally {
+      authBusy = false;
+      $("sign-in").disabled = false;
+      $("auth-switch").disabled = false;
     }
-    if (result.error) {
-      setMessage("auth-message", result.error.message);
-      return;
-    }
-    user = result.data.user;
-    setAuthenticated(true);
+  }
+
+  function switchAuthMode() {
+    if (authBusy) return;
+    authMode = authMode === "sign-in" ? "sign-up" : "sign-in";
+    var signingUp = authMode === "sign-up";
+    $("auth-description").textContent = signingUp ?
+      "Create an account to build and run your private collaborative adventures." :
+      "Sign in to build and run your private collaborative adventures.";
+    $("password").autocomplete = signingUp ? "new-password" : "current-password";
+    $("password").value = "";
+    $("sign-in").textContent = signingUp ? "Create account" : "Sign in";
+    $("auth-switch").textContent = signingUp ? "Already have an account? Sign in" : "Create a Game Master account";
     setMessage("auth-message", "");
-    if (pollTimer === null) pollTimer = window.setInterval(pollSession, 3000);
   }
 
   async function init() {
     try {
       client = window.StoryBridge.getClient();
       $("sign-in").disabled = false;
+      $("auth-switch").disabled = false;
       $("auth-script-status").classList.add("hidden");
       var result = await client.auth.getSession();
       if (result.error) throw result.error;
@@ -1727,6 +1761,7 @@
   }
 
   $("auth-form").addEventListener("submit", authenticate);
+  $("auth-switch").addEventListener("click", switchAuthMode);
   $("adventure-form").addEventListener("submit", createSession);
   $("update-session").addEventListener("click", updateAdventure);
   $("toggle-timer").addEventListener("click", toggleTimer);

@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#171433">
   <title>StoryBridge Studio - Game Master Portal</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=active-session1">
+  <link rel="stylesheet" href="styles.css?v=host-signup1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js?v=image-safety-pause1" defer></script>
-  <script src="js/host.js?v=image-safety-pause1" defer></script>
+  <script src="js/host.js?v=host-signup1" defer></script>
 </head>
 <body class="dark-theme" id="parent-page">
   <header class="topbar">
@@ -27,7 +27,7 @@
       <div class="auth-icon" aria-hidden="true">🗝️</div>
       <p class="eyebrow">Game Master access</p>
       <h1 id="auth-title">Welcome to the StoryBridge Studio.</h1>
-      <p class="lead">Sign in to build and run your private collaborative adventures.</p>
+      <p class="lead" id="auth-description">Sign in to build and run your private collaborative adventures.</p>
       <form id="auth-form" method="post">
         <label class="field-label" for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="email" required>
@@ -35,9 +35,10 @@
         <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
         <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
         <button class="button button-primary button-wide" id="sign-in" type="submit" disabled>Sign in</button>
-        <p class="tiny-note" id="auth-script-status">Secure sign-in is loading. If this message stays visible, refresh later or contact the site owner.</p>
+        <p class="tiny-note" id="auth-script-status">Secure account access is loading. If this message stays visible, refresh later or contact the site owner.</p>
       </form>
-      <p class="tiny-note">Game Master accounts are created by the site owner. Players join with private codes or links—no player accounts needed.</p>
+      <button class="button button-outline button-wide auth-switch" id="auth-switch" type="button" disabled>Create a Game Master account</button>
+      <p class="tiny-note">Players join with private codes or links—no player accounts needed.</p>
     </section>
 
     <section id="studio" class="hidden">
