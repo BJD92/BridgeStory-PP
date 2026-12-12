@@ -6,6 +6,8 @@ On laptop and landscape iPad screens, the player page places the illustration be
 
 The Game Master Studio uses OpenAI to generate and adapt an adventure chapter by chapter. The Game Master chooses the story audience (Children or Adults), enters one player name or a group roster, and selects an illustration appearance for each player. Choose Children whenever children are playing; Adults mode uses more nuanced themes and choices while staying non-explicit and non-graphic. Each chapter receives three active minutes, and the Game Master can choose any supported chapter count. Player names identify private links and appear as co-heroes in the shared story. AI requests run in a Supabase Edge Function; the OpenAI API key is never sent to the browser.
 
+The initial Game Master preview uses the bundled `example-story.jpg` illustration. It does not generate a new image or incur an AI request at login; created adventures use their own generated illustrations.
+
 ## Set up Supabase
 
 1. Create a Supabase project and enable Email authentication.

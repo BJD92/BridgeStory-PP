@@ -309,6 +309,14 @@
     element.classList.toggle("success", Boolean(success));
   }
 
+  function handleExampleImageError() {
+    var image = $("preview-image");
+    if (image.getAttribute("src") !== "example-story.jpg") return;
+    image.classList.add("hidden");
+    image.parentElement.classList.remove("has-generated-image");
+    setMessage("studio-message", "The example illustration couldn't load. Check that example-story.jpg was published.");
+  }
+
   function setAuthenticated(isAuthenticated) {
     $("auth-card").classList.toggle("hidden", isAuthenticated);
     $("studio").classList.toggle("hidden", !isAuthenticated);
@@ -1386,6 +1394,8 @@
   $("challenge-source").addEventListener("change", previewDraft);
   $("replace-challenge").addEventListener("click", function () { manageChallenge("replace"); });
   $("skip-challenge").addEventListener("click", function () { manageChallenge("skip"); });
+  $("preview-image").addEventListener("error", handleExampleImageError);
+  if ($("preview-image").complete && !$("preview-image").naturalWidth) handleExampleImageError();
   updateParticipantFields();
   updateDuration();
   init();
