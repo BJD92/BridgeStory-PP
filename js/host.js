@@ -1686,16 +1686,30 @@
     var email = $("email").value.trim();
     var password = $("password").value;
     try {
+      var firstName = $("first-name").value.trim();
+      var lastName = $("last-name").value.trim();
+      var mobileNumber = $("mobile-number").value.trim();
+      if (authMode === "sign-up" && (!firstName || !lastName)) {
+        throw new Error("Please enter your first and last name.");
+      }
+      var metadata = { first_name: firstName, last_name: lastName, display_name: firstName + " " + lastName };
+      if (mobileNumber) metadata.phone = mobileNumber;
       var result = authMode === "sign-up" ?
         await client.auth.signUp({
           email: email,
           password: password,
-          options: { emailRedirectTo: new URL(window.location.pathname, window.location.origin).href }
+          options: {
+            emailRedirectTo: new URL(window.location.pathname, window.location.origin).href,
+            data: metadata
+          }
         }) :
         await client.auth.signInWithPassword({ email: email, password: password });
       if (result.error) throw result.error;
       if (authMode === "sign-up" && !result.data.session) {
-        $("password").value = "";
+        setAuthMode("sign-in");
+        $("first-name").value = "";
+        $("last-name").value = "";
+        $("mobile-number").value = "";
         setMessage("auth-message", "If an account can be created, check your email for a confirmation link, then sign in.", true);
         return;
       }
@@ -1715,18 +1729,26 @@
     }
   }
 
-  function switchAuthMode() {
-    if (authBusy) return;
-    authMode = authMode === "sign-in" ? "sign-up" : "sign-in";
+  function setAuthMode(mode) {
+    authMode = mode;
     var signingUp = authMode === "sign-up";
     $("auth-description").textContent = signingUp ?
       "Create an account to build and run your private collaborative adventures." :
       "Sign in to build and run your private collaborative adventures.";
     $("password").autocomplete = signingUp ? "new-password" : "current-password";
     $("password").value = "";
+    $("signup-fields").classList.toggle("hidden", !signingUp);
+    ["first-name", "last-name", "mobile-number"].forEach(function (id) {
+      $(id).disabled = !signingUp;
+    });
     $("sign-in").textContent = signingUp ? "Create account" : "Sign in";
     $("auth-switch").textContent = signingUp ? "Already have an account? Sign in" : "Create a Game Master account";
     setMessage("auth-message", "");
+  }
+
+  function switchAuthMode() {
+    if (authBusy) return;
+    setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in");
   }
 
   async function init() {

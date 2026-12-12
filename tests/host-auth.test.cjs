@@ -32,6 +32,8 @@ function harness(auth) {
   context.window.testAuth.setup(auth);
   element("email").value = " gm@example.test ";
   element("password").value = "example-password";
+  element("first-name").value = " Ada ";
+  element("last-name").value = " Lovelace ";
   return {api: context.window.testAuth, element, window: context.window};
 }
 
@@ -48,22 +50,36 @@ test("sign-up requests email confirmation and stays signed out without a session
   mock.api.switchMode();
   assert.equal(mock.element("password").autocomplete, "new-password");
   mock.element("password").value = "example-password";
+  mock.element("mobile-number").value = " +44 7700 900123 ";
   await submit(mock.api);
   assert.equal(request.email, "gm@example.test");
   assert.equal(request.options.emailRedirectTo, "https://example.test/game/host.html");
+  assert.equal(request.options.data.first_name, "Ada");
+  assert.equal(request.options.data.last_name, "Lovelace");
+  assert.equal(request.options.data.display_name, "Ada Lovelace");
+  assert.equal(request.options.data.phone, "+44 7700 900123");
   assert.match(mock.element("auth-message").textContent, /check your email/i);
+  assert.equal(mock.element("sign-in").textContent, "Sign in");
+  assert.equal(mock.element("first-name").disabled, true);
+  assert.equal(mock.element("email").value, " gm@example.test ");
+  assert.equal(mock.element("mobile-number").value, "");
   assert.equal(mock.element("password").value, "");
   assert.notEqual(mock.window.authenticated, true);
 });
 
 test("sign-up supports immediate sessions and reports provider errors", async () => {
-  const mock = harness({signUp: async () => ({
+  let request;
+  const mock = harness({signUp: async data => {
+    request = data;
+    return {
     data: {session: {user: {id: "user"}}}, error: null
-  })});
+    };
+  }});
   mock.api.switchMode();
   mock.element("password").value = "example-password";
   await submit(mock.api);
   assert.equal(mock.window.authenticated, true);
+  assert.equal(Object.hasOwn(request.options.data, "phone"), false);
 
   const failure = harness({signUp: async () => ({
     data: null, error: {message: "Signups not allowed"}
@@ -73,6 +89,17 @@ test("sign-up supports immediate sessions and reports provider errors", async ()
   assert.match(failure.element("auth-message").textContent, /signups not allowed/i);
   assert.equal(failure.element("sign-in").disabled, false);
   assert.equal(failure.element("auth-switch").disabled, false);
+});
+
+test("sign-up rejects whitespace-only names without calling the provider", async () => {
+  let calls = 0;
+  const mock = harness({signUp: async () => { calls++; }});
+  mock.api.switchMode();
+  mock.element("first-name").value = "   ";
+  await submit(mock.api);
+  assert.equal(calls, 0);
+  assert.match(mock.element("auth-message").textContent, /first and last name/i);
+  assert.equal(mock.element("first-name").disabled, false);
 });
 
 test("sign-in remains available and duplicate submissions are blocked", async () => {
