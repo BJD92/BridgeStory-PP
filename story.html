@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <title>StoryBridge Play - Player Adventure</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=finish1">
+  <link rel="stylesheet" href="styles.css?v=characters1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js?v=finish1" defer></script>
-  <script src="js/story.js?v=finish1" defer></script>
+  <script src="js/story.js?v=characters1" defer></script>
 </head>
 <body class="child-body dark-theme">
   <header class="topbar child-topbar">
@@ -49,6 +49,23 @@
         <div class="child-story" role="region" aria-label="Story and choices" tabindex="0">
           <div class="chapter-label" id="child-chapter-label">THE FIRST CLUE</div>
           <h1 id="child-title">The Moonlit Forest</h1>
+          <section class="adventure-start hidden" id="player-character" aria-labelledby="player-character-title">
+            <h2 id="player-character-title">Create your character</h2>
+            <p id="player-character-intro">Choose your hero, a strength and a special item. Your Game Master will review them.</p>
+            <form id="player-character-form">
+              <label class="field-label" for="player-character-name">Character name</label>
+              <input id="player-character-name" maxlength="24" autocomplete="off" required>
+              <label class="field-label" for="player-character-gender">Illustration appearance</label>
+              <select id="player-character-gender"><option value="girl">Girl / woman</option><option value="boy">Boy / man</option></select>
+              <label class="field-label" for="player-character-strength">Strength</label>
+              <input id="player-character-strength" maxlength="80" autocomplete="off" placeholder="e.g. kindness" required>
+              <label class="field-label" for="player-character-item">Special item</label>
+              <input id="player-character-item" maxlength="80" autocomplete="off" placeholder="e.g. a silver compass" required>
+              <button type="submit" class="button button-primary" id="player-character-save" disabled>Save my character</button>
+            </form>
+            <p id="player-character-status" role="status" aria-live="polite"></p>
+            <button type="button" class="button button-outline hidden" id="retry-character">Retry loading character</button>
+          </section>
           <section class="adventure-start" id="adventure-start" aria-labelledby="start-title">
             <div class="start-magic" aria-hidden="true">🗺️<span>✦</span></div>
             <div class="start-copy">
@@ -75,6 +92,8 @@
             <section class="activity-card hidden" id="child-challenge" aria-labelledby="child-challenge-title">
               <h2 id="child-challenge-title">Chapter challenge</h2>
               <p id="child-challenge-question"></p>
+              <p id="teamwork-clue" class="hidden" role="status" aria-live="polite"></p>
+              <button type="button" class="button button-outline hidden" id="retry-teamwork-clue">Retry my clue</button>
               <div class="challenge-options" id="child-challenge-options"></div>
               <p class="challenge-status" id="child-challenge-status" role="status" aria-live="polite"></p>
             </section>

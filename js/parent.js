@@ -32,6 +32,206 @@
   var challengeAttempts = new Map();
   var challengeGenerationError = "";
   var challengeGenerationErrorId = "";
+  var twistChapter = null;
+  var twistCandidate = "";
+  var twistApplied = "";
+  var twistBusy = false;
+  var twistStatus = "";
+  var characterBusy = false;
+  var characterStatus = "";
+
+  function renderCharacterReview() {
+    var pending = Boolean(currentSession && currentSession.character_setup && !currentSession.generated_story &&
+      !currentSession.ended);
+    $("character-review").classList.toggle("hidden", !pending);
+    if (!pending) return;
+    var list = $("character-review-list");
+    list.replaceChildren();
+    participantStatuses.forEach(function (player) {
+      var line = document.createElement("p");
+      line.textContent = player.label + ": " + (player.character_name ?
+        player.character_name + " — " + player.character_strength + "; " + player.character_item :
+        "Waiting for a character");
+      list.appendChild(line);
+    });
+    var select = $("character-player");
+    var optionsKey = participantStatuses.map(function (player) { return player.slot + ":" + player.label; }).join("|");
+    if (select.dataset.optionsKey !== optionsKey) {
+      var selected = select.value;
+      select.replaceChildren();
+      participantStatuses.forEach(function (player) {
+        var option = document.createElement("option");
+        option.value = String(player.slot);
+        option.textContent = player.label;
+        select.appendChild(option);
+      });
+      if (Array.from(select.options).some(function (option) { return option.value === selected; })) select.value = selected;
+      select.dataset.optionsKey = optionsKey;
+    }
+    $("character-review-status").textContent = characterStatus;
+    $("gm-save-character").disabled = characterBusy || Boolean(currentSession.characters_locked);
+    $("approve-characters").disabled = characterBusy || participantStatuses.length !== Number(currentSession.participant_count) ||
+      participantStatuses.some(function (player) { return !player.character_name || !player.character_strength || !player.character_item; });
+  }
+
+  async function saveGameMasterCharacter() {
+    if (!currentSession || characterBusy) return;
+    var sessionId = currentSession.id;
+    characterBusy = true;
+    characterStatus = "Saving character...";
+    renderCharacterReview();
+    try {
+      var result = await client.rpc("parent_save_character", {
+        p_session_id: sessionId, p_slot: Number($("character-player").value),
+        p_name: $("gm-character-name").value, p_gender: $("gm-character-gender").value,
+        p_strength: $("gm-character-strength").value, p_item: $("gm-character-item").value
+      });
+      if (result.error) throw result.error;
+      if (!result.data || result.data.saved !== true) throw new Error("Invalid save confirmation.");
+      characterStatus = "Character saved.";
+      await refreshParticipantReadiness(sessionId);
+    } catch (error) {
+      characterStatus = "Couldn't save the character: " + (error.message || "Connection failed.");
+    } finally {
+      characterBusy = false;
+      renderCharacterReview();
+    }
+  }
+
+  async function approveCharacters() {
+    if (!currentSession || characterBusy || currentSession.generated_story) return;
+    var sessionId = currentSession.id;
+    var locked = false;
+    var revision = "";
+    var generated = null;
+    characterBusy = true;
+    characterStatus = "Approving characters and creating the opening story and illustration...";
+    renderCharacterReview();
+    try {
+      var result = await client.rpc("parent_lock_characters", { p_session_id: sessionId });
+      if (result.error) throw result.error;
+      locked = true;
+      var participants = result.data && result.data.participants;
+      revision = result.data && result.data.revision;
+      if (!Array.isArray(participants) || participants.length !== Number(currentSession.participant_count) ||
+          typeof revision !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(revision)) {
+        throw new Error("Invalid character approval response.");
+      }
+      var values = {
+        hero: participants[0].name, hero_gender: participants[0].gender, participants: participants,
+        concept: currentSession.concept, audience: currentSession.audience, tone: currentSession.tone,
+        chapter_count: Number(currentSession.chapter_count), personalized_ending: currentSession.personalized_ending
+      };
+      generated = await generateStory(values, sessionId);
+      var approvedStory = Object.assign({}, generated, { _character_revision: revision });
+      var saved = await client.from("adventure_sessions").update({ generated_story: approvedStory })
+        .eq("id", sessionId).select("*").single();
+      if (saved.error) throw saved.error;
+      if (!saved.data) throw new Error("The server returned no story confirmation.");
+      if (!currentSession || currentSession.id !== sessionId) return;
+      showSession(saved.data);
+      characterStatus = "";
+      setMessage("studio-message", "Characters approved. The opening story is ready.", true);
+    } catch (error) {
+      var message = "Couldn't create the opening story: " + (error.message || "Connection failed.");
+      if (generated) message += " The generated illustration may remain in storage.";
+      if (locked && revision) {
+        try {
+          var unlocked = await client.rpc("parent_unlock_characters", { p_session_id: sessionId, p_revision: revision });
+          if (unlocked.error) throw unlocked.error;
+        } catch (unlockError) {
+          message += " Character setup couldn't be reopened. Check the saved adventure before retrying: " + unlockError.message;
+        }
+      } else if (locked) message += " Character setup may still be locked; check the saved adventure.";
+      characterStatus = message;
+    } finally {
+      characterBusy = false;
+      renderCharacterReview();
+    }
+  }
+
+  function renderStoryTwist() {
+    var available = Boolean(currentSession && currentSession.started && !currentSession.ended &&
+      Number(currentSession.chapter) < window.StoryBridge.chapterCount(currentSession) - 1);
+    var key = currentSession ? currentSession.id + ":" + currentSession.chapter : null;
+    if (twistChapter !== key) {
+      twistChapter = key;
+      twistCandidate = "";
+      twistApplied = "";
+      twistStatus = "";
+    }
+    $("story-twist").classList.toggle("hidden", !available);
+    $("story-twist-candidate").textContent = twistCandidate ? "Suggestion: " + twistCandidate : "";
+    $("story-twist-applied").textContent = twistApplied ? "Approved for the next chapter: " + twistApplied : "";
+    $("story-twist-status").textContent = twistStatus;
+    $("suggest-twist").disabled = twistBusy || choiceBusy;
+    $("apply-twist").classList.toggle("hidden", !twistCandidate);
+    $("dismiss-twist").classList.toggle("hidden", !twistCandidate);
+    $("apply-twist").disabled = twistBusy || choiceBusy;
+    $("dismiss-twist").disabled = twistBusy;
+    $("remove-twist").disabled = twistBusy || choiceBusy;
+  }
+
+  async function suggestStoryTwist() {
+    if (!currentSession || twistBusy || choiceBusy) return;
+    var key = currentSession.id + ":" + currentSession.chapter;
+    twistBusy = true;
+    twistStatus = "Creating a private suggestion...";
+    renderStoryTwist();
+    try {
+      var result = await client.functions.invoke("story-ai", {
+        body: { action: "suggest_twist", token: childToken }
+      });
+      if (result.error) throw new Error(await edgeErrorMessage(result.error));
+      if (!currentSession || key !== currentSession.id + ":" + currentSession.chapter) return;
+      if (!result.data || Number(result.data.chapter) !== Number(currentSession.chapter) ||
+          typeof result.data.suggestion !== "string" || !result.data.suggestion.trim() ||
+          result.data.suggestion.length > 500) throw new Error("The AI returned an invalid suggestion.");
+      twistCandidate = result.data.suggestion;
+      twistStatus = "Only you can see this suggestion. Choose whether to use it.";
+    } catch (error) {
+      if (currentSession && key === currentSession.id + ":" + currentSession.chapter) {
+        twistStatus = "Couldn't suggest a twist: " + (error.message || "Connection failed.");
+      }
+    } finally {
+      twistBusy = false;
+      renderStoryTwist();
+    }
+  }
+
+  async function setStoryTwist(suggestion) {
+    if (!currentSession || twistBusy || choiceBusy) return;
+    var key = currentSession.id + ":" + currentSession.chapter;
+    var sessionId = currentSession.id;
+    var chapter = Number(currentSession.chapter);
+    twistBusy = true;
+    twistStatus = "Saving your choice...";
+    renderStoryTwist();
+    try {
+      var result = await client.rpc("parent_set_story_twist", {
+        p_session_id: sessionId, p_chapter: chapter, p_suggestion: suggestion
+      });
+      if (result.error) throw result.error;
+      if (!currentSession || key !== currentSession.id + ":" + currentSession.chapter) return;
+      if (!result.data || Number(result.data.chapter) !== chapter ||
+          result.data.applied !== Boolean(suggestion) ||
+          (suggestion && result.data.suggestion !== suggestion)) {
+        throw new Error("The server returned an invalid confirmation.");
+      }
+      twistApplied = suggestion || "";
+      twistCandidate = "";
+      twistStatus = suggestion ? "Approved for the next chapter." : "The approved twist was removed.";
+    } catch (error) {
+      if (currentSession && key === currentSession.id + ":" + currentSession.chapter) {
+        twistStatus = "Couldn't confirm the twist: " + (error.message || "Connection failed.") +
+          " Use Clear approved twist to ensure none is queued.";
+      }
+    } finally {
+      twistBusy = false;
+      renderStoryTwist();
+    }
+  }
 
   function discussionKey(sessionId, chapter) {
     return sessionId + ":" + chapter;
@@ -133,6 +333,7 @@
     $("child-count-input").disabled = locked || !multiple;
     $("child-count-input").required = multiple;
     $("player-mode").disabled = locked;
+    $("character-setup").disabled = locked;
     renderParticipantNameFields(locked);
     var collapsed = locked || playersConfirmed;
     $("player-setup").classList.toggle("hidden", collapsed);
@@ -188,6 +389,8 @@
     container.replaceChildren();
     $("participant-names-note").textContent = currentSession ?
       "Player names, illustration choices, and links are set for this adventure. Start a new session to change them." :
+      $("character-setup").value === "yes" ?
+      "Enter a player name for each invitation. Characters are created after players join." :
       count === 1 ? "Enter a player name and choose how they should appear in illustrations." :
       "Enter a unique name and choose an illustration style for every player.";
     if (!Number.isSafeInteger(count) || count < 1 || count > maximumParticipants) return;
@@ -200,7 +403,9 @@
       var nameLabel = document.createElement("label");
       nameLabel.className = "field-label";
       nameLabel.htmlFor = "participant-name-" + index;
-      nameLabel.textContent = count === 1 ? "Name for the story" : "Player " + (index + 1) + " name";
+      nameLabel.textContent = $("character-setup").value === "yes" ?
+        (count === 1 ? "Player name" : "Player " + (index + 1) + " name") :
+        count === 1 ? "Name for the story" : "Player " + (index + 1) + " name";
       var nameInput = document.createElement("input");
       nameInput.id = "participant-name-" + index;
       nameInput.type = "text";
@@ -337,6 +542,9 @@
       chapter_count: count,
       challenge_count: getChallengeCount(count),
       challenge_source: $("challenge-source").value,
+      teamwork_challenges: $("teamwork-challenges").value === "yes",
+      personalized_ending: $("personalized-ending").value === "yes",
+      character_setup: $("character-setup").value === "yes",
       participant_count: participantCount === undefined ? participants.length : participantCount,
       chapter: 0,
       last_choice_index: null,
@@ -362,7 +570,8 @@
         concept: values.concept,
         audience: values.audience,
         tone: values.tone,
-        chapter_count: values.chapter_count
+        chapter_count: values.chapter_count,
+        personalized_ending: values.personalized_ending
       }
     });
     if (result.error) {
@@ -413,27 +622,35 @@
     var firstGenderInput = $("participant-gender-0");
     var firstName = firstNameInput ? firstNameInput.value.trim() : "";
     var draft = Object.assign({}, currentSession, {
-      hero: firstName || "Young hero",
-      hero_gender: firstGenderInput ? firstGenderInput.value : currentSession.hero_gender,
+      hero: currentSession.character_setup ? currentSession.hero : firstName || "Young hero",
+      hero_gender: currentSession.character_setup ? currentSession.hero_gender :
+        firstGenderInput ? firstGenderInput.value : currentSession.hero_gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       audience: $("story-audience").value,
       tone: $("story-tone").value,
       challenge_count: Number($("challenge-count-input").value),
-      challenge_source: $("challenge-source").value
+      challenge_source: $("challenge-source").value,
+      teamwork_challenges: $("teamwork-challenges").value === "yes",
+      personalized_ending: $("personalized-ending").value === "yes"
     });
     var changed = draft.hero !== currentSession.hero || draft.concept !== currentSession.concept ||
       draft.hero_gender !== currentSession.hero_gender || draft.audience !== currentSession.audience ||
       draft.tone !== currentSession.tone || draft.challenge_count !== currentSession.challenge_count ||
-      draft.challenge_source !== (currentSession.challenge_source || "builtin");
-    if (changed) {
+      draft.challenge_source !== (currentSession.challenge_source || "builtin") ||
+      draft.teamwork_challenges !== Boolean(currentSession.teamwork_challenges) ||
+      draft.personalized_ending !== Boolean(currentSession.personalized_ending);
+    var awaitingCharacters = Boolean(currentSession.character_setup && !currentSession.generated_story && !currentSession.ended);
+    if (changed || awaitingCharacters) {
       draft.generated_story = null;
       draft.challenge = null;
       draft.isDraft = true;
-      $("preview-generation-note").textContent = "Draft preview. Select Update Story to generate the revised AI adventure.";
+      $("preview-generation-note").textContent = awaitingCharacters ?
+        "Preview only. The opening story will be generated after the characters are approved." :
+        "Draft preview. Select Update Story to generate the revised AI adventure.";
     } else {
       $("preview-generation-note").textContent = "";
     }
-    $("preview-generation-note").classList.toggle("hidden", !changed);
+    $("preview-generation-note").classList.toggle("hidden", !changed && !awaitingCharacters);
     showPreview(draft);
   }
 
@@ -713,9 +930,11 @@
       waitingForReady ? "Waiting for everyone" :
       currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(currentSession) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(currentSession.ended || currentSession.remaining_seconds <= 0 || timerAtZeroSync || waitingForReady);
+    $("toggle-timer").disabled = Boolean(currentSession.ended || currentSession.remaining_seconds <= 0 || timerAtZeroSync ||
+      waitingForReady || (currentSession.character_setup && !currentSession.generated_story));
     $("start-early").classList.toggle("hidden", !waitingForReady || currentSession.ended);
-    $("start-early").disabled = Boolean(endingSession || timerAtZeroSync);
+    $("start-early").disabled = Boolean(endingSession || timerAtZeroSync ||
+      (currentSession.character_setup && !currentSession.generated_story));
   }
 
   async function refreshParticipantReadiness(sessionId) {
@@ -723,12 +942,13 @@
     var result;
     try {
       result = await client.from("adventure_participants")
-        .select("slot,label,last_seen_at,ready_at,connection_expires_at")
+        .select("slot,label,last_seen_at,ready_at,connection_expires_at,gender,character_name,character_strength,character_item")
         .eq("session_id", sessionId)
         .order("slot");
     } catch (error) {
       readinessError = error.message || "Connection failed.";
       renderParticipantReadiness();
+      renderCharacterReview();
       return;
     }
     if (result.error) {
@@ -744,6 +964,8 @@
 
   function showSession(story) {
     currentSession = story;
+    renderStoryTwist();
+    renderCharacterReview();
     if (story.challenge && story.challenge.id === challengeGenerationErrorId &&
         (story.challenge.status === "ready" || story.challenge_solved)) {
       if ($("studio-message").textContent === challengeGenerationError) setMessage("studio-message", "");
@@ -760,6 +982,7 @@
       " · " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn" : "";
     $("session-status").textContent = (story.ended ?
       (story.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
+      story.character_setup && !story.generated_story ? "Waiting for characters" :
       story.remaining_seconds <= 0 ? "Waiting for players to finish" :
       story.started ? (story.paused ? "Adventure paused" :
         window.StoryBridge.hasPendingChallenge(story) ? "Timer paused for challenge" : "Adventure in progress") : "Ready to begin") + turnLabel;
@@ -769,8 +992,9 @@
       story.remaining_seconds <= 0 ? "Timer finished" :
       story.paused ? (story.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(story) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || timerAtZeroSync);
-    $("update-session").disabled = Boolean(story.ended_by_parent);
+    $("toggle-timer").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || timerAtZeroSync ||
+      (story.character_setup && !story.generated_story));
+    $("update-session").disabled = Boolean(story.ended_by_parent || (story.character_setup && !story.generated_story));
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
     $("unlock-choice").title = story.started ?
       "Unlock the timer early; any chapter challenge must still be solved." :
@@ -1034,7 +1258,10 @@
 
   async function createSession(event) {
     event.preventDefault();
-    if (endingSession) return;
+    if (endingSession || characterBusy) {
+      setMessage("studio-message", "Wait for character setup to finish first.");
+      return;
+    }
     if (!playersConfirmed) {
       try {
         getParticipants();
@@ -1054,8 +1281,10 @@
       if (!await flushDiscussionNotes()) throw new Error("Save discussion notes before creating another adventure.");
       var values = storyValues();
       sessionId = window.StoryBridge.makeUuid();
-      setMessage("studio-message", "Creating your first story moment and illustration with AI. This may take a minute.");
-      generatedStory = await generateStory(values, sessionId);
+      setMessage("studio-message", values.character_setup ?
+        "Creating private player invitations..." :
+        "Creating your first story moment and illustration with AI. This may take a minute.");
+      if (!values.character_setup) generatedStory = await generateStory(values, sessionId);
       var participants = [];
       for (var slot = 0; slot < values.participant_count; slot += 1) {
         participants.push({
@@ -1077,6 +1306,9 @@
         chapter_count: values.chapter_count,
         challenge_count: values.challenge_count,
         challenge_source: values.challenge_source,
+        teamwork_challenges: values.teamwork_challenges,
+        personalized_ending: values.personalized_ending,
+        character_setup: values.character_setup,
         participant_count: values.participant_count,
         generated_story: generatedStory,
         chapter: 0,
@@ -1119,7 +1351,9 @@
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
       stopLocalTimer();
-      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each player's private code or link.", true);
+      setMessage("studio-message", values.character_setup ?
+        "Share each player's private code or link so they can create a character." :
+        "Your " + values.chapter_count + "-chapter adventure is ready. Share each player's private code or link.", true);
     } catch (error) {
       var message = error.message || "Couldn't create the session.";
       if (generatedStory) {
@@ -1138,7 +1372,8 @@
   }
 
   async function updateAdventure() {
-    if (!currentSession || currentSession.ended_by_parent || endingSession || updatingStory) return;
+    if (!currentSession || currentSession.ended_by_parent || endingSession || updatingStory ||
+        (currentSession.character_setup && !currentSession.generated_story)) return;
     setMessage("studio-message", "");
     $("update-session").disabled = true;
     updatingStory = true;
@@ -1149,6 +1384,14 @@
     try {
       if (!await flushDiscussionNotes()) throw new Error("Save discussion notes before updating the story.");
       var savedParticipants = childParticipants.map(function (participant) {
+        var saved = participantStatuses.find(function (player) { return player.slot === participant.slot; });
+        if (currentSession.character_setup) {
+          if (!saved || typeof saved.character_name !== "string" ||
+              typeof saved.character_strength !== "string" || typeof saved.character_item !== "string") {
+            throw new Error("The approved characters couldn't be loaded. Wait for player check-in and try again.");
+          }
+          return { name: saved.character_name, gender: saved.gender, strength: saved.character_strength, item: saved.character_item };
+        }
         return { name: participant.label, gender: participant.gender };
       });
       if (savedParticipants.length !== Number(currentSession.participant_count)) {
@@ -1172,6 +1415,7 @@
         throw new Error("The story was saved, but its latest challenge couldn't be loaded. Refresh the session.");
       }
       if (endingSession || !currentSession || currentSession.id !== sessionId) return;
+      twistChapter = null;
       showSession(refreshed.data);
       stopLocalTimer();
       try {
@@ -1191,6 +1435,10 @@
 
   async function startTimer(allowEarly) {
     if (!currentSession || currentSession.started || currentSession.ended || endingSession || timerAtZeroSync) return;
+    if (currentSession.character_setup && !currentSession.generated_story) {
+      setMessage("studio-message", "Approve the characters and create the opening story first.");
+      return;
+    }
     var sessionId = currentSession.id;
     var previousStarted = currentSession.started;
     var previousPaused = currentSession.paused;
@@ -1272,6 +1520,10 @@
 
   async function startNewSession() {
     if (endingSession) return;
+    if (characterBusy) {
+      setMessage("studio-message", "Wait for character setup to finish first.");
+      return;
+    }
     var sessionId = currentSession && currentSession.id;
     endingSession = true;
     if (currentSession) renderDiscussionNotes(currentSession);
@@ -1413,6 +1665,10 @@
   });
   $("sign-out").addEventListener("click", async function () {
     if (signingOut) return;
+    if (characterBusy) {
+      setMessage("studio-message", "Wait for character setup to finish first.");
+      return;
+    }
     signingOut = true;
     if (currentSession) renderDiscussionNotes(currentSession);
     if (!await flushDiscussionNotes()) {
@@ -1448,6 +1704,7 @@
     updateParticipantFields();
     previewDraft();
   });
+  $("character-setup").addEventListener("change", updateParticipantFields);
   $("child-count-input").addEventListener("input", function () {
     playersConfirmed = false;
     updateParticipantFields();
@@ -1465,6 +1722,18 @@
   $("chapter-count-input").addEventListener("input", updateDuration);
   $("challenge-count-input").addEventListener("input", previewDraft);
   $("challenge-source").addEventListener("change", previewDraft);
+  $("teamwork-challenges").addEventListener("change", previewDraft);
+  $("personalized-ending").addEventListener("change", previewDraft);
+  $("gm-save-character").addEventListener("click", saveGameMasterCharacter);
+  $("approve-characters").addEventListener("click", approveCharacters);
+  $("suggest-twist").addEventListener("click", suggestStoryTwist);
+  $("apply-twist").addEventListener("click", function () { setStoryTwist(twistCandidate); });
+  $("dismiss-twist").addEventListener("click", function () {
+    twistCandidate = "";
+    twistStatus = "Suggestion dismissed.";
+    renderStoryTwist();
+  });
+  $("remove-twist").addEventListener("click", function () { setStoryTwist(null); });
   $("replace-challenge").addEventListener("click", function () { manageChallenge("replace"); });
   $("skip-challenge").addEventListener("click", function () { manageChallenge("skip"); });
   $("preview-image").addEventListener("error", handleExampleImageError);

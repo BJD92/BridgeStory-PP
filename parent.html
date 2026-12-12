@@ -10,7 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js?v=finish1" defer></script>
-  <script src="js/parent.js?v=finish1" defer></script>
+  <script src="js/parent.js?v=characters1" defer></script>
 </head>
 <body class="dark-theme" id="parent-page">
   <header class="topbar">
@@ -62,6 +62,13 @@
               </select>
               <p class="tiny-note">Adults: more nuanced themes, non-explicit and non-graphic.</p>
             </div>
+            <div class="field">
+              <label class="field-label" for="character-setup">Character creation<small>Players create their characters after joining; approve them before the opening story is generated.</small></label>
+              <select id="character-setup">
+                <option value="no">Use player names and appearances</option>
+                <option value="yes">Players create characters</option>
+              </select>
+            </div>
             <section id="player-setup" class="player-setup" aria-labelledby="player-setup-title">
               <h3 id="player-setup-title">Who is playing?</h3>
               <div class="field">
@@ -94,7 +101,7 @@
             <div class="field">
               <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
-              <p class="tiny-note">Story audience, player names, illustration choices, story details, and scenes are sent to OpenAI to create text, illustrations, and AI challenges. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. AI usage and image-generation charges apply. Avoid entering sensitive information.</p>
+              <p class="tiny-note">Story audience, player and character names, character strengths and items, illustration choices, story details, and scenes are sent to OpenAI to create text, illustrations, and AI challenges. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. AI usage and image-generation charges apply. Avoid entering sensitive information.</p>
             </div>
             <div class="field"><label class="field-label" for="story-tone">Story Feeling</label>
               <select id="story-tone">
@@ -122,6 +129,20 @@
                 <option value="mixed">A mix of both</option>
               </select>
             </div>
+            <div class="field">
+              <label class="field-label" for="teamwork-challenges">Teamwork challenges<small>For groups, built-in challenges become number puzzles with a private clue for each player. AI challenges stay unchanged.</small></label>
+              <select id="teamwork-challenges">
+                <option value="no">Standard challenges</option>
+                <option value="yes">Teamwork for built-in challenges</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="personalized-ending">Personalised final chapter<small>Celebrate the players and their recorded choices. Updating this setting restarts the story.</small></label>
+              <select id="personalized-ending">
+                <option value="no">Standard ending</option>
+                <option value="yes">Personalised ending</option>
+              </select>
+            </div>
             <div class="duration-card"><div><strong id="duration-title">A 30-minute Adventure</strong><small id="duration-detail">10 story moments, each with three active minutes.</small></div><b id="duration-total">~30 min</b></div>
             <p class="form-message" id="studio-message" role="status" aria-live="polite"></p>
             <div class="form-actions">
@@ -130,6 +151,26 @@
             </div>
           </form>
           <div class="session-controls hidden" id="session-controls">
+            <section class="share-card hidden" id="character-review">
+              <strong>Review characters</strong>
+              <p>Players submit a hero, strength and special item on their own devices. You can fill in a character for a player who isn't available. The opening uses the settings saved when invitations were created.</p>
+              <div id="character-review-list"></div>
+              <label class="field-label" for="character-player">Player</label>
+              <select id="character-player"></select>
+              <label class="field-label" for="gm-character-name">Character name</label>
+              <input id="gm-character-name" maxlength="24" autocomplete="off">
+              <label class="field-label" for="gm-character-gender">Illustration appearance</label>
+              <select id="gm-character-gender"><option value="girl">Girl / woman</option><option value="boy">Boy / man</option></select>
+              <label class="field-label" for="gm-character-strength">Strength</label>
+              <input id="gm-character-strength" maxlength="80" autocomplete="off" placeholder="e.g. kindness">
+              <label class="field-label" for="gm-character-item">Special item</label>
+              <input id="gm-character-item" maxlength="80" autocomplete="off" placeholder="e.g. a silver compass">
+              <p class="form-message" id="character-review-status" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button class="button button-outline" id="gm-save-character" type="button">Save this character</button>
+                <button class="button button-primary" id="approve-characters" type="button">Approve and create opening</button>
+              </div>
+            </section>
             <section class="player-readiness hidden" id="player-readiness" aria-live="polite">
               <div class="player-readiness-heading"><strong>Player check-in</strong><span id="readiness-summary"></span></div>
               <div class="player-readiness-list" id="readiness-list"></div>
@@ -146,6 +187,19 @@
               <p>Send each player their own code. Codes work once and expire after 30 minutes. Players enter them on StoryBridge Play. Keep codes and links private.</p>
               <div id="participant-links"></div>
             </div>
+            <section class="share-card hidden" id="story-twist" aria-labelledby="story-twist-title">
+              <strong id="story-twist-title">Private Game Master surprise</strong>
+              <p>Ask AI for an optional twist. Only an approved twist is sent into the next chapter; players cannot see it beforehand. AI requests incur usage charges.</p>
+              <p id="story-twist-candidate"></p>
+              <p id="story-twist-applied"></p>
+              <p class="form-message" id="story-twist-status" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button class="button button-outline" id="suggest-twist" type="button">Suggest a twist</button>
+                <button class="button button-primary hidden" id="apply-twist" type="button">Use this twist</button>
+                <button class="button button-outline hidden" id="dismiss-twist" type="button">Dismiss suggestion</button>
+                <button class="button button-outline" id="remove-twist" type="button">Clear approved twist</button>
+              </div>
+            </section>
           </div>
         </section>
 

@@ -17,6 +17,16 @@
   var challengeWriteVersion = 0;
   var challengeAttempts = new Map();
   var challengeGenerationErrorId = "";
+  var teamworkClueId = "";
+  var teamworkClueNumber = null;
+  var teamworkClueError = "";
+  var teamworkClueLoading = false;
+  var characterSession = "";
+  var characterLoaded = false;
+  var characterLoading = false;
+  var characterSaving = false;
+  var characterError = "";
+  var characterNotice = "";
   var timerAtZeroSync = false;
   var finishStatus = null;
   var finishError = "";
@@ -32,6 +42,89 @@
     $("join-form").classList.add("hidden");
   }
 
+  async function loadCharacter() {
+    if (!story || characterLoading) return;
+    var sessionId = story.id;
+    var requestConnection = connection;
+    characterLoading = true;
+    characterError = "";
+    renderCharacterSetup();
+    try {
+      var result = await client.rpc("child_get_character", { p_token: token, p_connection: requestConnection });
+      if (!story || story.id !== sessionId || requestConnection !== connection) return;
+      if (result.error) {
+        if (connectionError(result.error)) return;
+        throw result.error;
+      }
+      var data = result.data;
+      if (!data || typeof data.name !== "string" || (data.gender !== "girl" && data.gender !== "boy") ||
+          typeof data.saved !== "boolean" ||
+          (data.strength !== null && typeof data.strength !== "string") ||
+          (data.item !== null && typeof data.item !== "string")) throw new Error("Invalid character response.");
+      $("player-character-name").value = data.name;
+      $("player-character-gender").value = data.gender;
+      $("player-character-strength").value = data.strength || "";
+      $("player-character-item").value = data.item || "";
+      characterLoaded = true;
+      characterNotice = data.saved ? "Your character is saved. You can change it until your Game Master approves." : "";
+    } catch (error) {
+      if (story && story.id === sessionId) characterError = "Couldn't load your character. Check your connection and retry.";
+    } finally {
+      characterLoading = false;
+      renderCharacterSetup();
+    }
+  }
+
+  function renderCharacterSetup() {
+    var pending = Boolean(story && story.character_setup && !story.started && !story.ended && !story.generated_story);
+    $("player-character").classList.toggle("hidden", !pending);
+    if (!pending) return;
+    if (characterSession !== story.id) {
+      characterSession = story.id;
+      characterLoaded = false;
+      characterLoading = false;
+      characterError = "";
+      characterNotice = "";
+    }
+    var locked = Boolean(story.characters_locked);
+    $("player-character-form").classList.toggle("hidden", locked);
+    $("player-character-title").textContent = locked ? "Your Game Master is creating the story" : "Create your character";
+    $("player-character-intro").textContent = locked ? "Your characters are approved. Please wait for the opening chapter." :
+      "Choose your hero, a strength and a special item. Your Game Master will review them.";
+    $("player-character-save").disabled = !characterLoaded || characterSaving || locked;
+    $("player-character-status").textContent = characterError || characterNotice;
+    $("retry-character").classList.toggle("hidden", !characterError || locked || characterLoaded);
+    if (!locked && !characterLoaded && !characterLoading && !characterError) loadCharacter();
+  }
+
+  async function saveCharacter(event) {
+    event.preventDefault();
+    if (!story || !characterLoaded || characterSaving || story.characters_locked) return;
+    var sessionId = story.id;
+    characterSaving = true;
+    characterError = "";
+    characterNotice = "Saving your character...";
+    renderCharacterSetup();
+    try {
+      var result = await client.rpc("child_save_character", {
+        p_token: token, p_connection: connection, p_name: $("player-character-name").value,
+        p_gender: $("player-character-gender").value, p_strength: $("player-character-strength").value,
+        p_item: $("player-character-item").value
+      });
+      if (!story || story.id !== sessionId) return;
+      if (result.error) {
+        if (connectionError(result.error)) return;
+        throw result.error;
+      }
+      if (!result.data || result.data.saved !== true) throw new Error("Invalid save confirmation.");
+      characterNotice = "Character saved! You can change it until your Game Master approves.";
+    } catch (error) {
+      characterError = "Couldn't save your character: " + (error.message || "Connection failed.");
+    } finally {
+      characterSaving = false;
+      renderCharacterSetup();
+    }
+  }
   function connectionError(error) {
     var message = error && error.message || "";
     if (!/Player (link already in use|connection released|connection expired)/i.test(message)) return false;
@@ -159,6 +252,23 @@
     if (!visible) return;
     var options = $("child-challenge-options");
     options.replaceChildren();
+    var isTeamwork = Boolean(visible && challenge && challenge.source === "teamwork" &&
+      challenge.status === "ready" && typeof challenge.id === "string");
+    $("teamwork-clue").classList.toggle("hidden", !isTeamwork);
+    if (isTeamwork) {
+      if (teamworkClueId !== challenge.id) {
+        teamworkClueId = challenge.id;
+        teamworkClueNumber = null;
+        teamworkClueError = "";
+        teamworkClueLoading = false;
+      }
+      $("teamwork-clue").textContent = teamworkClueError ||
+        (teamworkClueNumber === null ? "Finding your private clue..." :
+          "Clue " + (Number(story.participant_slot) + 1) + ": your private number is " +
+          teamworkClueNumber + ". Share it with the other players.");
+      if (teamworkClueNumber === null && !teamworkClueLoading && !teamworkClueError) loadTeamworkClue();
+    }
+    $("retry-teamwork-clue").classList.toggle("hidden", !isTeamwork || !teamworkClueError);
     if (challenge && challenge.status === "skipped") {
       $("child-challenge-question").textContent = "Your Game Master skipped this challenge.";
       $("child-challenge-status").textContent = "Continue the story when the choice is ready.";
@@ -201,6 +311,40 @@
       button.addEventListener("click", function () { answerChallenge(index); });
       options.appendChild(button);
     });
+  }
+
+  async function loadTeamworkClue() {
+    if (!story || !story.challenge || story.challenge.source !== "teamwork" || teamworkClueLoading) return;
+    var challengeId = story.challenge.id;
+    var chapter = Number(story.chapter);
+    var requestConnection = connection;
+    teamworkClueLoading = true;
+    teamworkClueError = "";
+    try {
+      var result = await client.rpc("child_get_teamwork_clue", {
+        p_token: token, p_connection: requestConnection, p_chapter: chapter, p_challenge_id: challengeId
+      });
+      if (requestConnection !== connection || !story || !story.challenge ||
+          story.challenge.id !== challengeId || Number(story.chapter) !== chapter) return;
+      if (result.error) {
+        if (connectionError(result.error)) return;
+        throw result.error;
+      }
+      if (!result.data || result.data.challenge_id !== challengeId || Number(result.data.chapter) !== chapter ||
+          !Number.isInteger(result.data.number) || result.data.number < 1 || result.data.number > 3) {
+        throw new Error("Invalid clue response.");
+      }
+      teamworkClueNumber = result.data.number;
+    } catch (error) {
+      if (story && story.challenge && story.challenge.id === challengeId) {
+        teamworkClueError = "Couldn't load your clue. Retry or ask your Game Master to skip the challenge.";
+      }
+    } finally {
+      if (teamworkClueId === challengeId) {
+        teamworkClueLoading = false;
+        if (story && story.challenge && story.challenge.id === challengeId) renderChallenge();
+      }
+    }
   }
 
   async function answerChallenge(index) {
@@ -263,7 +407,9 @@
     $("child-message").classList.add("hidden");
     $("child-story").classList.remove("hidden");
     document.body.classList.toggle("adult-audience", adultAudience);
-    $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended));
+    var characterPending = Boolean(story.character_setup && !story.started && !story.ended && !story.generated_story);
+    $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended || characterPending));
+    renderCharacterSetup();
     $("active-story-content").classList.toggle("hidden", Boolean(!story.started && !story.ended));
     var waitingForGroup = Number(story.participant_count) > 1 && !story.started && !story.ended;
     if (waitingForGroup) {
@@ -303,8 +449,8 @@
     window.StoryBridge.showChapterImage($("child-image"), story, chapter);
     $("child-scene-label").textContent = (adultAudience ? "◆  " : "🌙  ") + scene.place;
     $("child-emoji").textContent = scene.emoji;
-    $("child-chapter-label").textContent = window.StoryBridge.chapterName(story, chapter).toUpperCase();
-    $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
+    $("child-chapter-label").textContent = characterPending ? "GET READY" : window.StoryBridge.chapterName(story, chapter).toUpperCase();
+    $("child-title").textContent = characterPending ? "Your adventure begins here" : window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
     renderChallenge();
@@ -437,6 +583,8 @@
         incoming.completed_by_players !== story.completed_by_players ||
         incoming.choice_override !== story.choice_override ||
         incoming.participant_ready !== story.participant_ready ||
+        incoming.character_setup !== story.character_setup ||
+        incoming.characters_locked !== story.characters_locked ||
         incoming.chapter_count !== story.chapter_count ||
         incoming.audience !== story.audience ||
         incoming.is_my_turn !== story.is_my_turn ||
@@ -680,6 +828,9 @@
     if (story && story.started && !story.ended && story.challenge &&
         typeof story.challenge.question === "string" && Array.isArray(story.challenge.options)) {
       text += " Chapter challenge: " + story.challenge.question + " Options: " + story.challenge.options.join(". ");
+      if (story.challenge.source === "teamwork" && teamworkClueId === story.challenge.id && teamworkClueNumber !== null) {
+        text += " Your private number is " + teamworkClueNumber + ".";
+      }
     }
     var utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.9;
@@ -688,6 +839,15 @@
   }
 
   $("read-aloud").addEventListener("click", readAloud);
+  $("player-character-form").addEventListener("submit", saveCharacter);
+  $("retry-character").addEventListener("click", function () {
+    characterError = "";
+    loadCharacter();
+  });
+  $("retry-teamwork-clue").addEventListener("click", function () {
+    teamworkClueError = "";
+    renderChallenge();
+  });
   $("child-start").addEventListener("click", toggleTimer);
   $("child-pause").addEventListener("click", toggleTimer);
   $("join-form").addEventListener("submit", async function (event) {

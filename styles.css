@@ -344,6 +344,8 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .dark-theme .landing-note { color: #e5e0ff; background: #28234fcc; border: 1px solid #ffffff30; }
 .dark-theme .landing-footer { color: #bbb7dc; }
 .adventure-start { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 16px; overflow: hidden; margin: 20px 0; padding: 21px; border: 1px solid #ffffff35; border-radius: 22px; background: linear-gradient(125deg, #30245f, #244977 58%, #286e78); box-shadow: 0 12px 32px #090b2a46; }
+#player-character { grid-template-columns: minmax(0, 1fr); }
+#player-character-form { display: grid; gap: 8px; }
 .adventure-start::after { content: ""; position: absolute; width: 190px; height: 190px; top: -110px; right: -52px; border-radius: 50%; background: radial-gradient(circle, #ffd16695 0 12%, #ff85bb4d 13% 35%, transparent 68%); pointer-events: none; }
 .start-magic { position: relative; z-index: 1; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 18px; background: linear-gradient(145deg, #ffd166, #ff8bb3 60%, #bd8cff); font-size: 29px; box-shadow: 0 8px 20px #120f3e5e; }
 .start-magic span { position: absolute; top: -7px; right: -7px; color: #fff4a8; font-size: 20px; text-shadow: 0 2px 8px #11113a; }
