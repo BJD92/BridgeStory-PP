@@ -127,7 +127,7 @@
     if (!story || story.ended) return "";
     var count = chapterCount(story);
     var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
-    if (chapter === count - 1) return "Enjoy this final story moment. The adventure ends when the timer reaches zero.";
+    if (chapter === count - 1) return "Enjoy this final story moment. Players can finish when they are ready.";
     if (story.is_my_turn === false) {
       return "It's " + (story.active_turn_label || ("Player " + (activeTurnSlot(story) + 1))) +
         "'s turn to choose. Enjoy the story together!";

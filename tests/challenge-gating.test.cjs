@@ -61,3 +61,9 @@ test("a skipped challenge no longer blocks the normal choice gates", () => {
   current.remaining_seconds = 300;
   assert.equal(storyBridge.canChoose(current), false);
 });
+
+test("final chapter guidance asks players to finish rather than waiting for the timer", () => {
+  const guidance = storyBridge.choiceGateMessage(story({ chapter: 1, challenge: null }));
+  assert.match(guidance, /players can finish/i);
+  assert.doesNotMatch(guidance, /ends when the timer reaches zero/i);
+});

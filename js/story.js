@@ -18,6 +18,11 @@
   var challengeAttempts = new Map();
   var challengeGenerationErrorId = "";
   var timerAtZeroSync = false;
+  var finishStatus = null;
+  var finishError = "";
+  var finishBusy = false;
+  var finishVersion = 0;
+  var finishReturnPending = false;
 
   function showMessage(title, message) {
     $("child-message").classList.remove("hidden");
@@ -46,6 +51,77 @@
   function newConnection() {
     connection = window.StoryBridge.makeToken();
     window.localStorage.setItem("storybridge.connection." + token, connection);
+  }
+
+  function returnToJoin() {
+    try {
+      if (window.localStorage.getItem("storybridge.last-joined-token") === token) {
+        window.localStorage.removeItem("storybridge.last-joined-token");
+      }
+      window.localStorage.removeItem("storybridge.connection." + token);
+      stopLocalTimer();
+      if (poller !== null) window.clearInterval(poller);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      window.location.replace(new URL("story.html", window.location.href).href);
+    } catch (error) {
+      finishError = "Couldn't return to the code page. Check browser storage and try again.";
+      finishReturnPending = true;
+      render();
+    }
+  }
+
+  function canFinishAdventure() {
+    return Boolean(story && story.started && !story.ended_by_parent &&
+      Number(story.chapter) >= window.StoryBridge.chapterCount(story) - 1);
+  }
+
+  async function updateFinishStatus(confirm) {
+    if (!canFinishAdventure() || finishBusy) return;
+    var sessionId = story.id;
+    var requestConnection = connection;
+    var version = ++finishVersion;
+    var previousStatus = JSON.stringify(finishStatus);
+    var previousError = finishError;
+    if (confirm) {
+      finishBusy = true;
+      finishError = "";
+      render();
+    }
+    try {
+      var result = await client.rpc("child_finish_adventure", {
+        p_token: token, p_connection: requestConnection, p_confirm: confirm
+      });
+      if (version !== finishVersion || connectionBlocked || requestConnection !== connection ||
+          !story || story.id !== sessionId || !canFinishAdventure()) return;
+      if (result.error) {
+        if (connectionError(result.error)) return;
+        throw result.error;
+      }
+      var data = result.data;
+      if (!data || typeof data.player_finished !== "boolean" ||
+          typeof data.completed_by_players !== "boolean" ||
+          !Number.isInteger(data.finished_count) || !Number.isInteger(data.participant_count) ||
+          data.finished_count < 0 || data.finished_count > data.participant_count ||
+          data.participant_count !== Number(story.participant_count) ||
+          (confirm && !data.player_finished)) {
+        throw new Error("Invalid finish confirmation.");
+      }
+      finishStatus = data;
+      finishError = "";
+      if (data.completed_by_players) {
+        returnToJoin();
+        return;
+      }
+    } catch (error) {
+      if (version === finishVersion && story && story.id === sessionId && canFinishAdventure()) {
+        finishError = "Couldn't " + (confirm ? "save that you're finished" : "check who has finished") +
+          ". Check your connection and try again.";
+      }
+    } finally {
+      if (confirm) finishBusy = false;
+      if (version === finishVersion && story && story.id === sessionId &&
+          (confirm || previousStatus !== JSON.stringify(finishStatus) || previousError !== finishError)) render();
+    }
   }
 
   function applyParticipantTurn(data) {
@@ -216,6 +292,7 @@
       (waitingForGroup && story.participant_ready));
     $("timer-display").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("timer-caption").textContent = story.ended ? "ended" : !story.started ? "to play" :
+      story.remaining_seconds <= 0 ? "time's up" :
       story.paused ? "paused" : window.StoryBridge.hasPendingChallenge(story) ? "paused for challenge" : "left";
     $("timer-dot").style.background = story.paused || !story.started ||
       window.StoryBridge.hasPendingChallenge(story) ? "#d7ad55" : "#62a77b";
@@ -241,9 +318,38 @@
       (story.ended_by_parent ? "Ended by Game Master" : "✓  Complete") :
       story.paused ? (story.started ? "▶  Resume" : "▶  Start") :
       window.StoryBridge.hasPendingChallenge(story) ? "Ⅱ  Pause after challenge" : "Ⅱ  Pause";
-    $("child-pause").disabled = Boolean(story.ended || busy || timerAtZeroSync);
+    $("child-pause").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || busy || timerAtZeroSync);
     $("child-choice-area").replaceChildren();
     $("ending-area").replaceChildren();
+    if (canFinishAdventure()) {
+      var finishCard = document.createElement("div");
+      finishCard.className = "ending-card";
+      var finishTitle = document.createElement("h2");
+      finishTitle.textContent = adultAudience ? "The final chapter" : "What an adventure!";
+      var finishText = document.createElement("p");
+      finishText.setAttribute("role", "status");
+      finishText.setAttribute("aria-live", "polite");
+      finishText.textContent = finishError || (finishStatus && finishStatus.player_finished ?
+        "You're finished. Waiting for the other players: " + finishStatus.finished_count + " of " +
+          finishStatus.participant_count + " finished." :
+        Number(story.participant_count) > 1 ?
+          "When everyone is finished, you'll all return to the code page." :
+          "Finish the adventure to return to the code page.");
+      var finishButton = document.createElement("button");
+      finishButton.type = "button";
+      finishButton.className = "button button-primary finish-button";
+      finishButton.textContent = finishReturnPending ? "Back to player codes" : finishBusy ? "Saving..." :
+        finishStatus && finishStatus.player_finished ? "Waiting for everyone" : "Finish adventure";
+      finishButton.disabled = !finishReturnPending && Boolean(finishBusy || (finishStatus && finishStatus.player_finished));
+      finishButton.addEventListener("click", function () {
+        if (finishReturnPending) returnToJoin();
+        else updateFinishStatus(true);
+      });
+      finishCard.append(finishTitle, finishText, finishButton);
+      $("ending-area").appendChild(finishCard);
+      updateChoiceGuidance();
+      return;
+    }
     if (story.ended) {
       var ending = document.createElement("div");
       ending.className = "ending-card";
@@ -254,12 +360,17 @@
       var title = document.createElement("h2");
       title.textContent = story.ended_by_parent ? "Adventure ended" : "Quest complete!";
       var text = document.createElement("p");
-      text.textContent = story.ended_by_parent ?
+      text.textContent = finishError || (story.ended_by_parent ?
         "Your Game Master ended this adventure. Ask them to start a new one when you're ready." :
         Number(story.participant_count) > 1 ?
           "You shaped the adventure together. What a journey you created." :
-          "You shaped the adventure, " + story.hero + ". What a journey you created together.";
-      ending.append(emoji, title, text);
+          "You shaped the adventure, " + story.hero + ". What a journey you created together.");
+      var back = document.createElement("button");
+      back.type = "button";
+      back.className = "button button-primary finish-button";
+      back.textContent = "Back to player codes";
+      back.addEventListener("click", returnToJoin);
+      ending.append(emoji, title, text, back);
       $("ending-area").appendChild(ending);
       updateChoiceGuidance();
       return;
@@ -299,6 +410,10 @@
     }
     if (result.data) {
       var incoming = result.data;
+      if (incoming.completed_by_players) {
+        returnToJoin();
+        return;
+      }
       maybeGenerateChallenge(incoming);
       if (story && challengeVersion !== challengeWriteVersion &&
           incoming.chapter === story.chapter && incoming.challenge && story.challenge &&
@@ -310,6 +425,7 @@
         render();
         if (!story.paused && !story.ended) startLocalTimer();
         else stopLocalTimer();
+        if (canFinishAdventure()) await updateFinishStatus(false);
         return;
       }
 
@@ -318,6 +434,7 @@
         window.StoryBridge.hasPendingChallenge(story);
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
         incoming.ended_by_parent !== story.ended_by_parent ||
+        incoming.completed_by_players !== story.completed_by_players ||
         incoming.choice_override !== story.choice_override ||
         incoming.participant_ready !== story.participant_ready ||
         incoming.chapter_count !== story.chapter_count ||
@@ -341,6 +458,13 @@
         render();
         if (!story.paused && !story.ended) startLocalTimer();
         else stopLocalTimer();
+      }
+      if (canFinishAdventure()) {
+        await updateFinishStatus(false);
+      } else if (finishStatus || finishError) {
+        finishVersion += 1;
+        finishStatus = null;
+        finishError = "";
       }
     }
   }

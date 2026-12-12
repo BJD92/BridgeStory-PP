@@ -709,10 +709,11 @@
     var waitingForReady = !currentSession.started && !allReady;
     $("toggle-timer").textContent = currentSession.ended ?
       (currentSession.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
+      currentSession.remaining_seconds <= 0 ? "Timer finished" :
       waitingForReady ? "Waiting for everyone" :
       currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(currentSession) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(currentSession.ended || timerAtZeroSync || waitingForReady);
+    $("toggle-timer").disabled = Boolean(currentSession.ended || currentSession.remaining_seconds <= 0 || timerAtZeroSync || waitingForReady);
     $("start-early").classList.toggle("hidden", !waitingForReady || currentSession.ended);
     $("start-early").disabled = Boolean(endingSession || timerAtZeroSync);
   }
@@ -759,14 +760,16 @@
       " · " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn" : "";
     $("session-status").textContent = (story.ended ?
       (story.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
+      story.remaining_seconds <= 0 ? "Waiting for players to finish" :
       story.started ? (story.paused ? "Adventure paused" :
         window.StoryBridge.hasPendingChallenge(story) ? "Timer paused for challenge" : "Adventure in progress") : "Ready to begin") + turnLabel;
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("toggle-timer").textContent = story.ended ?
       (story.ended_by_parent ? "Adventure ended" : "Adventure complete") :
+      story.remaining_seconds <= 0 ? "Timer finished" :
       story.paused ? (story.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(story) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(story.ended || timerAtZeroSync);
+    $("toggle-timer").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || timerAtZeroSync);
     $("update-session").disabled = Boolean(story.ended_by_parent);
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
     $("unlock-choice").title = story.started ?
@@ -1278,7 +1281,7 @@
       setMessage("studio-message", "Save the discussion notes before ending the session.");
       return;
     }
-    if (currentSession && !currentSession.ended) {
+    if (currentSession && !currentSession.ended_by_parent && !currentSession.completed_by_players) {
       stopLocalTimer();
       $("new-session").disabled = true;
       $("create-session").disabled = true;
