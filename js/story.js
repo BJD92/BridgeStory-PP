@@ -66,7 +66,7 @@
       $("player-character-strength").value = data.strength || "";
       $("player-character-item").value = data.item || "";
       characterLoaded = true;
-      characterNotice = data.saved ? "Your character is saved. You can change it until your Game Master approves." : "";
+      characterNotice = data.saved ? "Your character is saved. You can change it until the story starts being created." : "";
     } catch (error) {
       if (story && story.id === sessionId) characterError = "Couldn't load your character. Check your connection and retry.";
     } finally {
@@ -88,11 +88,12 @@
     }
     var locked = Boolean(story.characters_locked);
     $("player-character-form").classList.toggle("hidden", locked);
-    $("player-character-title").textContent = locked ? "Your Game Master is creating the story" : "Create your character";
-    $("player-character-intro").textContent = locked ? "Your characters are approved. Please wait for the opening chapter." :
-      "Choose your hero, a strength and a special item. Your Game Master will review them.";
+    $("player-character-title").textContent = locked ? "Your story is being created" : "Create your character";
+    $("player-character-intro").textContent = locked ? "Your characters are ready. Please wait for the opening chapter." :
+      "Complete each field to create your hero. Your story will be created once everyone has saved their character.";
     $("player-character-save").disabled = !characterLoaded || characterSaving || locked;
-    $("player-character-status").textContent = characterError || characterNotice;
+    $("player-character-status").textContent = characterError || characterNotice ||
+      (characterLoading ? "Loading your character..." : "");
     $("retry-character").classList.toggle("hidden", !characterError || locked || characterLoaded);
     if (!locked && !characterLoaded && !characterLoading && !characterError) loadCharacter();
   }
@@ -117,7 +118,7 @@
         throw result.error;
       }
       if (!result.data || result.data.saved !== true) throw new Error("Invalid save confirmation.");
-      characterNotice = "Character saved! You can change it until your Game Master approves.";
+      characterNotice = "Character saved! You can change it until the story starts being created.";
     } catch (error) {
       characterError = "Couldn't save your character: " + (error.message || "Connection failed.");
     } finally {
@@ -414,6 +415,7 @@
     $("child-story").classList.remove("hidden");
     document.body.classList.toggle("adult-audience", adultAudience);
     var characterPending = Boolean(story.character_setup && !story.started && !story.ended && !story.generated_story);
+    document.body.classList.toggle("character-setup", characterPending);
     $("adventure-start").classList.toggle("hidden", Boolean(story.started || story.ended || characterPending));
     renderCharacterSetup();
     $("active-story-content").classList.toggle("hidden", Boolean(!story.started && !story.ended));

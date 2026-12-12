@@ -14,6 +14,8 @@
 * { box-sizing: border-box; }
 html { min-width: 0; scrollbar-width: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+html.player-document { scrollbar-width: auto; scroll-padding-top: 85px; }
+html.player-document::-webkit-scrollbar, .player-document body::-webkit-scrollbar { display: block; width: 10px; }
 body { margin: 0; min-width: 0; min-height: 100vh; min-height: 100dvh; overflow-x: hidden; background: #f5f2eb; color: var(--ink); }
 body:not(.landing) { display: flex; flex-direction: column; }
 a { color: inherit; text-decoration: none; }
@@ -354,7 +356,15 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .dark-theme .landing-footer { color: #bbb7dc; }
 .adventure-start { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 16px; overflow: hidden; margin: 20px 0; padding: 21px; border: 1px solid #ffffff35; border-radius: 22px; background: linear-gradient(125deg, #30245f, #244977 58%, #286e78); box-shadow: 0 12px 32px #090b2a46; }
 #player-character { grid-template-columns: minmax(0, 1fr); }
-#player-character-form { display: grid; gap: 8px; }
+#player-character-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#player-character-form .field-label { margin-bottom: 6px; }
+#player-character-form input, #player-character-form select { font-size: 16px; }
+#player-character-save { grid-column: 1 / -1; min-height: 48px; font-size: 16px; }
+#player-character h2, #player-character p { margin: 0; }
+#player-character-status:empty { display: none; }
+.character-setup .quest-progress, .character-setup .child-illustration,
+.character-setup #child-chapter-label, .character-setup #child-title { display: none; }
+.character-setup #player-character { margin: 0; }
 .adventure-start::after { content: ""; position: absolute; width: 190px; height: 190px; top: -110px; right: -52px; border-radius: 50%; background: radial-gradient(circle, #ffd16695 0 12%, #ff85bb4d 13% 35%, transparent 68%); pointer-events: none; }
 .start-magic { position: relative; z-index: 1; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 18px; background: linear-gradient(145deg, #ffd166, #ff8bb3 60%, #bd8cff); font-size: 29px; box-shadow: 0 8px 20px #120f3e5e; }
 .start-magic span { position: absolute; top: -7px; right: -7px; color: #fff4a8; font-size: 20px; text-shadow: 0 2px 8px #11113a; }
@@ -405,6 +415,9 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .child-narrative { font-size: 16px; line-height: 1.65; }
   .challenge-options { grid-template-columns: minmax(0, 1fr); }
   .landing-main h1 { font-size: clamp(34px, 10vw, 48px); }
+}
+@media (max-width: 520px) {
+  #player-character-form { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 421px) and (max-width: 899px) {
   .child-illustration { height: clamp(150px, 20vh, 220px); }

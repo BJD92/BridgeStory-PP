@@ -10,7 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js?v=ai-reliability1" defer></script>
-  <script src="js/host.js?v=ai-reliability1" defer></script>
+  <script src="js/host.js?v=automatic-characters1" defer></script>
 </head>
 <body class="dark-theme" id="parent-page">
   <header class="topbar">
@@ -61,7 +61,7 @@
               <p class="tiny-note">Adults: more nuanced themes, non-explicit and non-graphic.</p>
             </div>
             <div class="field">
-              <label class="field-label" for="character-setup">Character creation<small>Players create their characters after joining; approve them before the opening story is generated.</small></label>
+              <label class="field-label" for="character-setup">Character creation<small>The opening story is generated automatically when all players have saved their characters.</small></label>
               <select id="character-setup">
                 <option value="no">Use player names and appearances</option>
                 <option value="yes">Players create characters</option>
@@ -156,9 +156,11 @@
           </div>
           <div class="session-controls" id="session-controls">
             <section class="share-card hidden" id="character-review">
-              <strong>Review characters</strong>
-              <p>Players submit a hero, strength and special item on their own devices. You can fill in a character for a player who isn't available. The opening uses the settings saved when invitations were created.</p>
+              <strong>Player characters</strong>
+              <p>Characters appear here as players save them. The opening is created automatically once everyone has saved.</p>
               <div id="character-review-list"></div>
+              <details id="character-host-entry">
+              <summary>Fill in a character for a player</summary>
               <label class="field-label" for="character-player">Player</label>
               <select id="character-player"></select>
               <label class="field-label" for="gm-character-name">Character name</label>
@@ -169,11 +171,12 @@
               <input id="gm-character-strength" maxlength="80" autocomplete="off" placeholder="e.g. kindness">
               <label class="field-label" for="gm-character-item">Special item</label>
               <input id="gm-character-item" maxlength="80" autocomplete="off" placeholder="e.g. a silver compass">
-              <p class="form-message" id="character-review-status" role="status" aria-live="polite"></p>
               <div class="form-actions">
                 <button class="button button-outline" id="gm-save-character" type="button">Save this character</button>
-                <button class="button button-primary" id="approve-characters" type="button">Approve and create opening</button>
               </div>
+              </details>
+              <p class="form-message" id="character-review-status" role="status" aria-live="polite"></p>
+              <button class="button button-primary hidden" id="retry-character-generation" type="button">Retry creating the opening</button>
             </section>
             <section class="player-readiness hidden" id="player-readiness" aria-live="polite">
               <div class="player-readiness-heading"><strong>Player check-in</strong><span id="readiness-summary"></span></div>

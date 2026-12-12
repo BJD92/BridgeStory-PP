@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="player-document">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <title>StoryBridge Play - Player Adventure</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg?v=2">
-  <link rel="stylesheet" href="styles.css?v=characters1">
+  <link rel="stylesheet" href="styles.css?v=player-responsive1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js?v=ai-reliability1" defer></script>
-  <script src="js/story.js?v=ai-reliability1" defer></script>
+  <script src="js/story.js?v=automatic-characters1" defer></script>
 </head>
 <body class="child-body dark-theme">
   <header class="topbar child-topbar">
@@ -51,16 +51,24 @@
           <h1 id="child-title">The Moonlit Forest</h1>
           <section class="adventure-start hidden" id="player-character" aria-labelledby="player-character-title">
             <h2 id="player-character-title">Create your character</h2>
-            <p id="player-character-intro">Choose your hero, a strength and a special item. Your Game Master will review them.</p>
+            <p id="player-character-intro">Complete each field to create your hero. Your story will be created once everyone has saved their character.</p>
             <form id="player-character-form">
-              <label class="field-label" for="player-character-name">Character name</label>
-              <input id="player-character-name" maxlength="24" autocomplete="off" required>
-              <label class="field-label" for="player-character-gender">Illustration appearance</label>
-              <select id="player-character-gender"><option value="girl">Girl / woman</option><option value="boy">Boy / man</option></select>
-              <label class="field-label" for="player-character-strength">Strength</label>
-              <input id="player-character-strength" maxlength="80" autocomplete="off" placeholder="e.g. kindness" required>
-              <label class="field-label" for="player-character-item">Special item</label>
-              <input id="player-character-item" maxlength="80" autocomplete="off" placeholder="e.g. a silver compass" required>
+              <div>
+                <label class="field-label" for="player-character-name">Character name</label>
+                <input id="player-character-name" maxlength="24" autocomplete="off" required>
+              </div>
+              <div>
+                <label class="field-label" for="player-character-gender">Illustration appearance</label>
+                <select id="player-character-gender"><option value="girl">Girl / woman</option><option value="boy">Boy / man</option></select>
+              </div>
+              <div>
+                <label class="field-label" for="player-character-strength">Strength</label>
+                <input id="player-character-strength" maxlength="80" autocomplete="off" placeholder="e.g. kindness" required>
+              </div>
+              <div>
+                <label class="field-label" for="player-character-item">Special item</label>
+                <input id="player-character-item" maxlength="80" autocomplete="off" placeholder="e.g. a silver compass" required>
+              </div>
               <button type="submit" class="button button-primary" id="player-character-save" disabled>Save my character</button>
             </form>
             <p id="player-character-status" role="status" aria-live="polite"></p>
