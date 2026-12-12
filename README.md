@@ -2,6 +2,8 @@
 
 StoryBridge Studio is a collaborative adventure website with a private Game Master portal and separate Player pages. Responsive layouts adapt to laptop, tablet, and phone viewports. The Game Master Studio requires Supabase Auth; players join through private, unguessable links and cannot access the studio without an account. Database row-level security protects sessions, and private-link RPC functions only expose the story fields required by each session.
 
+On laptop and landscape iPad screens, the player page places the illustration beside the story. Challenge answers sit side by side where space allows and stack on narrow phones. Longer stories remain accessible by scrolling.
+
 The Game Master Studio uses OpenAI to generate and adapt an adventure chapter by chapter. The Game Master chooses the story audience (Children or Adults), enters one player name or a group roster, and selects an illustration appearance for each player. Choose Children whenever children are playing; Adults mode uses more nuanced themes and choices while staying non-explicit and non-graphic. Each chapter receives three active minutes, and the Game Master can choose any supported chapter count. Player names identify private links and appear as co-heroes in the shared story. AI requests run in a Supabase Edge Function; the OpenAI API key is never sent to the browser.
 
 ## Set up Supabase

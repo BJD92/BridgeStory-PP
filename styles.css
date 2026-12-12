@@ -189,7 +189,8 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 @keyframes drift { to { transform: translateX(24px); } }
 .hero-emoji { font-size: clamp(105px, 15vw, 175px); }
 .illustration-caption { position: absolute; z-index: 2; left: 20px; top: 18px; border-radius: 99px; padding: 9px 13px; color: #315347; background: #fffdf0d9; font-size: 11px; font-weight: 800; box-shadow: 0 5px 18px #3a604625; }
-.child-story { padding: clamp(21px, 4vw, 36px) clamp(20px, 6vw, 62px) 34px; }
+.child-story { padding: clamp(21px, 4vw, 36px) clamp(20px, 6vw, 62px) 34px; overflow-wrap: anywhere; }
+.child-story:focus-visible { outline: 3px solid #e8ad55; outline-offset: -3px; }
 .chapter-label { color: #8d987d; font-size: 10px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; }
 .child-story h1 { font: 700 clamp(27px, 4vw, 38px)/1.15 Georgia, "Times New Roman", serif; margin: 9px 0 13px; }
 .child-narrative { color: #42534a; max-width: 760px; font: 17px/1.8 Georgia, "Times New Roman", serif; margin: 0; }
@@ -197,12 +198,13 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .activity-card { max-width: 760px; margin-top: 20px; padding: 17px 19px; border: 1px solid #e6e5d9; border-radius: 17px; background: #f6f5eb; }
 .activity-card h2 { color: #6d704d; font-size: 14px; margin: 0 0 6px; }
 .activity-card p { color: #4c594a; font-size: 14px; line-height: 1.6; margin: 0; }
-.challenge-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
-.challenge-options .child-choice { min-height: 48px; }
+.challenge-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.challenge-options .child-choice { min-width: 0; min-height: 48px; overflow-wrap: anywhere; }
 .activity-card .challenge-status { margin-top: 10px; font-weight: 700; }
 .choice-guidance { color: #98732f; font-size: 12px; line-height: 1.5; font-weight: 750; margin: 14px 0 0; }
-.child-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 23px; }
-.child-choice { min-height: 69px; padding: 14px 17px; text-align: left; display: flex; gap: 12px; align-items: center; color: #344a3c; background: #f5f8ee; border: 2px solid #e7ecdf; border-radius: 17px; font-weight: 750; font-size: 14px; line-height: 1.35; transition: transform .15s, border-color .15s, background .15s; }
+.child-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 23px; }
+.child-choice { min-width: 0; min-height: 69px; padding: 14px 17px; text-align: left; display: flex; gap: 12px; align-items: center; color: #344a3c; background: #f5f8ee; border: 2px solid #e7ecdf; border-radius: 17px; font-weight: 750; font-size: 14px; line-height: 1.35; transition: transform .15s, border-color .15s, background .15s; }
+.child-choice span:not(.choice-icon) { min-width: 0; }
 .child-choice:hover { transform: translateY(-2px); background: #edf5e6; border-color: #8cb28e; }
 .child-choice:disabled { cursor: not-allowed; opacity: .55; }
 .choice-icon { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 11px; display: grid; place-items: center; color: #527a5d; background: white; font-size: 17px; }
@@ -369,7 +371,16 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .quest-progress { gap: 7px; font-size: 8px; }
   .child-story { padding: 20px 16px 22px; }
   .child-narrative { font-size: 16px; line-height: 1.65; }
+  .challenge-options { grid-template-columns: minmax(0, 1fr); }
   .landing-main h1 { font-size: clamp(34px, 10vw, 48px); }
+}
+@media (min-width: 421px) and (max-width: 899px) {
+  .child-illustration { height: clamp(150px, 20vh, 220px); }
+  .child-story { padding: clamp(18px, 2.5vh, 26px) clamp(20px, 4vw, 36px); }
+  .child-narrative { line-height: 1.6; }
+  .child-story .story-controls { margin-top: 12px; }
+  .child-story .activity-card { margin-top: 12px; padding: 12px 15px; }
+  .child-story .child-choices { margin-top: 14px; }
 }
 @media (max-height: 700px) and (min-width: 721px) {
   .topbar { min-height: 60px; padding-top: 7px; padding-bottom: 7px; }
@@ -382,6 +393,21 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   .child-choices { margin-top: 16px; }
   .landing-main { padding-top: 16px; padding-bottom: 20px; }
   .landing-note { margin-top: 18px; }
+}
+@media (min-width: 900px) and (min-height: 560px) and (orientation: landscape) {
+  .child-body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .child-body .child-topbar { flex: 0 0 auto; }
+  .child-main { display: flex; flex-direction: column; flex: 1 1 0; max-width: 1280px; min-height: 0; padding: 12px clamp(16px, 2vw, 28px) 16px; }
+  #child-story { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+  .child-main .quest-progress { flex: 0 0 auto; margin-bottom: 10px; }
+  .child-card { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 0; min-height: 0; }
+  .child-illustration { height: 100%; min-height: 0; }
+  .child-illustration .generated-scene-image { object-fit: contain; }
+  .child-story { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding: clamp(18px, 3vh, 28px) clamp(20px, 3vw, 36px); }
+  .child-narrative { line-height: 1.6; overflow-wrap: anywhere; }
+  .child-story .story-controls { margin-top: 12px; }
+  .child-story .activity-card { margin-top: 12px; padding: 12px 15px; }
+  .child-story .child-choices { margin-top: 14px; }
 }
 @media (min-width: 721px) {
   #parent-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
