@@ -1,6 +1,6 @@
 # StoryBridge Studio
 
-StoryBridge Studio is a collaborative adventure website with a private Game Master portal and separate Player pages. Responsive layouts adapt to laptop, tablet, and phone viewports. The Game Master Studio requires Supabase Auth; players join through private, unguessable links and cannot access the studio without an account. Database row-level security protects sessions, and private-link RPC functions only expose the story fields required by each session.
+**Where Stories Connect.** StoryBridge Studio is a collaborative adventure website with a private Game Master portal and separate Player pages. Responsive layouts adapt to laptop, tablet, and phone viewports. The Game Master Studio requires Supabase Auth; players join through private, unguessable links and cannot access the studio without an account. Database row-level security protects sessions, and private-link RPC functions only expose the story fields required by each session.
 
 On laptop and landscape iPad screens, the player page places the illustration beside the story. Challenge answers sit side by side where space allows and stack on narrow phones. Longer stories remain accessible by scrolling.
 
