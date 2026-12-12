@@ -77,6 +77,8 @@ For the automatic return to player codes, apply the current `supabase/ai.sql` to
 
 Temporary OpenAI errors may be retried once, and malformed chapter responses may be regenerated once. Retries can increase wait times and AI charges. Image requests with an uncertain network outcome are not repeated automatically. If a chapter save cannot be confirmed, the page checks the latest adventure before offering another attempt; an unused illustration may remain in Storage when its save outcome is uncertain. Check the Edge Function logs for the failing stage and error details if problems continue.
 
+If an illustration is rejected by the image service's safety check, the function checks the story context and asks AI for a different scene-related setting and harmless objects, without depicting characters. The context and proposed description are checked for safety, and the replacement image request is also subject to the image service's filter. A suitable replacement isn't guaranteed, and additional text and image generation can incur charges. If the fallback cannot be created for a next chapter, the chapter does not advance and the shared timer is paused. Resume it to try another choice, or change the story concept using **Update Story**, which restarts the adventure. If the timer pause cannot be confirmed, check the timer and pause it manually if needed. Reapply the current `supabase/ai.sql` and deploy the Edge Function to enable this behavior.
+
 The local website can call the deployed Supabase Edge Function, so you can keep testing the site locally. The current local server is bound to `127.0.0.1`; an iPad cannot reach it until the site is served from a network-accessible address or hosted.
 
 ## Run locally

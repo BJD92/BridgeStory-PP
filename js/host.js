@@ -15,6 +15,7 @@
   var choiceBusy = false;
   var endingSession = false;
   var timerAtZeroSync = false;
+  var imageResumeBusy = false;
   var maximumChapterCount = Math.floor(Number.MAX_SAFE_INTEGER / 180);
   var maximumParticipants = 20;
   var participantValues = [{ name: "", gender: "girl" }];
@@ -602,6 +603,7 @@
       last_choice_index: null,
       started: false,
       paused: true,
+      image_safety_paused: false,
       remaining_seconds: count * 180,
       choice_override: false,
       timer_updated_at: null,
@@ -778,7 +780,10 @@
       window.StoryBridge.choiceGateMessage(story);
     $("preview-guidance").textContent = choiceBusy ?
       "AI is creating the next story moment and illustration..." :
-      timerAtZeroSync ? "Checking the adventure timer..." : turnMessage;
+      timerAtZeroSync ? "Checking the adventure timer..." :
+      story.image_safety_paused ?
+        "The image service's safety check rejected an illustration. The timer is paused. Resume it and try a different choice, or use Update Story to change the concept and restart." :
+      turnMessage;
     $("preview-choices").querySelectorAll("button").forEach(function (button) {
       button.disabled = choiceBusy || timerAtZeroSync || !previewOwnsTurn;
     });
@@ -963,7 +968,7 @@
       waitingForReady ? "Waiting for everyone" :
       currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(currentSession) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(currentSession.ended || currentSession.remaining_seconds <= 0 || timerAtZeroSync ||
+    $("toggle-timer").disabled = Boolean(currentSession.ended || currentSession.remaining_seconds <= 0 || timerAtZeroSync || imageResumeBusy ||
       waitingForReady || (currentSession.character_setup && !currentSession.generated_story));
     $("start-early").classList.toggle("hidden", !waitingForReady || currentSession.ended);
     $("start-early").disabled = Boolean(endingSession || timerAtZeroSync ||
@@ -1026,6 +1031,7 @@
       (story.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
       story.character_setup && !story.generated_story ? "Waiting for characters" :
       story.remaining_seconds <= 0 ? "Waiting for players to finish" :
+      story.image_safety_paused ? "Paused: illustration safety check" :
       story.started ? (story.paused ? "Adventure paused" :
         window.StoryBridge.hasPendingChallenge(story) ? "Timer paused for challenge" : "Adventure in progress") : "Ready to begin") + turnLabel;
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
@@ -1034,7 +1040,7 @@
       story.remaining_seconds <= 0 ? "Timer finished" :
       story.paused ? (story.started ? "Resume timer" : "Start timer") :
       window.StoryBridge.hasPendingChallenge(story) ? "Pause after challenge" : "Pause timer";
-    $("toggle-timer").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || timerAtZeroSync ||
+    $("toggle-timer").disabled = Boolean(story.ended || story.remaining_seconds <= 0 || timerAtZeroSync || imageResumeBusy ||
       (story.character_setup && !story.generated_story));
     $("update-session").disabled = Boolean(story.ended_by_parent || (story.character_setup && !story.generated_story));
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
@@ -1508,12 +1514,31 @@
   }
 
   async function toggleTimer() {
-    if (!currentSession || currentSession.ended || endingSession || timerAtZeroSync) return;
+    if (!currentSession || currentSession.ended || endingSession || timerAtZeroSync || imageResumeBusy) return;
     if (!currentSession.started) {
       return startTimer(false);
     }
     var sessionId = currentSession.id;
     var previousPaused = currentSession.paused;
+    if (previousPaused && currentSession.image_safety_paused) {
+      imageResumeBusy = true;
+      showSession(currentSession);
+      try {
+        var result = await client.rpc("parent_resume_image_safety_timer", { p_session_id: sessionId });
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error("The server returned no timer confirmation.");
+        if (currentSession && currentSession.id === sessionId) {
+          showSession(result.data);
+          tickLocalTimer();
+        }
+      } catch (error) {
+        setMessage("studio-message", "Couldn't resume the timer: " + (error.message || "Connection failed."));
+      } finally {
+        imageResumeBusy = false;
+        if (currentSession && currentSession.id === sessionId) showSession(currentSession);
+      }
+      return;
+    }
     currentSession.paused = !previousPaused;
     showSession(currentSession);
     tickLocalTimer();

@@ -46,6 +46,14 @@ test("chapters without a challenge retain their choice behavior", () => {
   assert.equal(storyBridge.canChoose(story({ challenge: null, chapter: 1 })), false);
 });
 
+test("a safety pause blocks choices until resumed without changing normal pauses", () => {
+  const current = story({challenge: null, paused: true, image_safety_paused: true});
+  assert.equal(storyBridge.canChoose(current), false);
+  assert.equal(storyBridge.canChooseForSlot(current, 0), false);
+  current.image_safety_paused = false;
+  assert.equal(storyBridge.canChoose(current), true);
+});
+
 test("AI generation and failure continue to block early choices", () => {
   for (const status of ["pending", "generating", "failed"]) {
     const current = story({ choice_override: true, challenge: { id: "puzzle", status, source: "ai" } });

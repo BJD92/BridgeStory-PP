@@ -244,6 +244,8 @@
     $("child-choice-guidance").textContent = busy ?
       "Your next story moment and its illustration are being created. It may take a little while." :
       timerAtZeroSync ? "Checking the adventure timer..." :
+      story.image_safety_paused ?
+        "The image service's safety check rejected an illustration. The timer is paused. Ask your Game Master for help, then resume and try a different choice." :
       window.StoryBridge.choiceGateMessage(story);
     var canChoose = window.StoryBridge.canChoose(story);
     $("child-choice-area").querySelectorAll("button").forEach(function (button) {
@@ -593,6 +595,7 @@
         incoming.participant_ready !== story.participant_ready ||
         incoming.character_setup !== story.character_setup ||
         incoming.characters_locked !== story.characters_locked ||
+        incoming.image_safety_paused !== story.image_safety_paused ||
         incoming.chapter_count !== story.chapter_count ||
         incoming.audience !== story.audience ||
         incoming.is_my_turn !== story.is_my_turn ||
@@ -694,19 +697,21 @@
     }, 1000);
   }
 
-  async function syncTimer(paused) {
+  async function syncTimer(paused, resumeImageSafety) {
     if (!story) return false;
     lastSync = Date.now();
     var result;
     var requestConnection = connection;
     var challengeVersion = challengeWriteVersion;
     try {
-      result = await client.rpc("set_child_timer", {
-        p_token: token,
-        p_remaining_seconds: story.remaining_seconds,
-        p_paused: paused,
-        p_connection: requestConnection
-      });
+      result = resumeImageSafety ?
+        await client.rpc("child_resume_image_safety_timer", { p_token: token, p_connection: requestConnection }) :
+        await client.rpc("set_child_timer", {
+          p_token: token,
+          p_remaining_seconds: story.remaining_seconds,
+          p_paused: paused,
+          p_connection: requestConnection
+        });
     } catch (error) {
       window.StoryBridge.toast("Couldn't sync the timer. Check your connection.");
       return false;
@@ -738,11 +743,12 @@
     }
     var previousStarted = story.started;
     var previousPaused = story.paused;
+    var resumeImageSafety = previousPaused && story.image_safety_paused;
     busy = true;
     story.started = true;
     story.paused = !story.paused;
     render();
-    var synced = await syncTimer(story.paused);
+    var synced = await syncTimer(story.paused, resumeImageSafety);
     if (!synced && story && !story.ended) {
       story.started = previousStarted;
       story.paused = previousPaused;

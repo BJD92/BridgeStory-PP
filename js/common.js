@@ -118,7 +118,7 @@
   }
 
   function canChooseAtCurrentTime(story) {
-    return Boolean(story && story.started && !story.ended &&
+    return Boolean(story && story.started && !story.ended && !story.image_safety_paused &&
       Number(story.chapter) < chapterCount(story) - 1 &&
       !hasPendingChallenge(story) &&
       secondsUntilNextChoice(story) === 0);
