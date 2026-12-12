@@ -540,6 +540,73 @@
     container.dataset.sessionId = sessionId;
     container.replaceChildren();
     childParticipants.forEach(function (participant) {
+      var invite = document.createElement("section");
+      invite.className = "participant-invite";
+      var name = document.createElement("strong");
+      name.textContent = participant.label;
+      var codeRow = document.createElement("div");
+      codeRow.className = "join-code-row";
+      var codeValue = document.createElement("span");
+      codeValue.className = "join-code-value";
+      var copyCode = document.createElement("button");
+      copyCode.className = "button button-outline";
+      copyCode.type = "button";
+      copyCode.textContent = "Copy code";
+      copyCode.setAttribute("aria-label", "Copy " + participant.label + "'s code");
+      copyCode.disabled = true;
+      var newCode = document.createElement("button");
+      newCode.className = "button button-outline";
+      newCode.type = "button";
+      newCode.textContent = "New code";
+      newCode.setAttribute("aria-label", "Create a new code for " + participant.label);
+      var codeStatus = document.createElement("p");
+      codeStatus.className = "join-code-status";
+      codeStatus.setAttribute("role", "status");
+      copyCode.addEventListener("click", async function () {
+        try {
+          await navigator.clipboard.writeText(codeValue.textContent);
+          window.StoryBridge.toast(participant.label + "'s code copied.");
+        } catch (error) {
+          codeStatus.textContent = "Copy wasn't available. Please type the displayed code into your message.";
+        }
+      });
+      async function generateCode() {
+        newCode.disabled = true;
+        copyCode.disabled = true;
+        codeStatus.textContent = "Creating a private code...";
+        try {
+          var code = window.StoryBridge.makeJoinCode();
+          var encrypted = await window.StoryBridge.encryptJoinToken(code, participant.token);
+          var result = await client.rpc("parent_create_join_code", {
+            p_session_id: sessionId,
+            p_slot: participant.slot,
+            p_token_hash: await window.StoryBridge.hashToken(participant.token),
+            p_code_hash: await window.StoryBridge.hashToken(code),
+            p_encrypted_token: encrypted.encryptedToken,
+            p_token_iv: encrypted.iv
+          });
+          if (result.error) throw result.error;
+          if (!result.data || !result.data.expires_at) throw new Error("Missing expiry returned by the server.");
+          var expires = new Date(result.data.expires_at);
+          if (!Number.isFinite(expires.getTime())) throw new Error("Invalid expiry returned by the server.");
+          if (!currentSession || currentSession.id !== sessionId) return;
+          codeValue.textContent = code.slice(0, 5) + "-" + code.slice(5);
+          copyCode.disabled = false;
+          codeStatus.textContent = "One use. Expires at " + expires.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+        } catch (error) {
+          if (!currentSession || currentSession.id !== sessionId) return;
+          codeStatus.textContent = "Couldn't create a code: " + (error.message || "Connection failed.") +
+            " Try New code. Any previous code may still work until it expires.";
+          copyCode.disabled = !codeValue.textContent;
+        } finally {
+          newCode.disabled = false;
+        }
+      }
+      newCode.addEventListener("click", generateCode);
+      codeRow.append(codeValue, copyCode, newCode);
+      var details = document.createElement("details");
+      var summary = document.createElement("summary");
+      summary.textContent = "Or share a private link";
       var row = document.createElement("div");
       row.className = "share-row";
       var link = document.createElement("input");
@@ -561,7 +628,10 @@
         }
       });
       row.append(link, copy);
-      container.appendChild(row);
+      details.append(summary, row);
+      invite.append(name, codeRow, codeStatus, details);
+      container.appendChild(invite);
+      generateCode();
     });
   }
 
@@ -1046,7 +1116,7 @@
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
       stopLocalTimer();
-      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each player's private link.", true);
+      setMessage("studio-message", "Your " + values.chapter_count + "-chapter adventure is ready. Share each player's private code or link.", true);
     } catch (error) {
       var message = error.message || "Couldn't create the session.";
       if (generatedStory) {

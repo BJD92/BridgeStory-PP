@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#171433">
   <title>StoryBridge Studio - Game Master Portal</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg?v=2">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=join1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
-  <script src="js/common.js" defer></script>
-  <script src="js/parent.js" defer></script>
+  <script src="js/common.js?v=join1" defer></script>
+  <script src="js/parent.js?v=join1" defer></script>
 </head>
 <body class="dark-theme" id="parent-page">
   <header class="topbar">
@@ -37,7 +37,7 @@
         <button class="button button-primary button-wide" id="sign-in" type="submit" disabled>Sign in</button>
         <p class="tiny-note" id="auth-script-status">Secure sign-in is loading. If this message stays visible, refresh later or contact the site owner.</p>
       </form>
-      <p class="tiny-note">Game Master accounts are created by the site owner. Players join through private story links—no player accounts needed.</p>
+      <p class="tiny-note">Game Master accounts are created by the site owner. Players join with private codes or links—no player accounts needed.</p>
     </section>
 
     <section id="studio" class="hidden">
@@ -45,7 +45,7 @@
         <div>
           <p class="eyebrow">A little imagination goes a long way</p>
           <h1>Build a story worth stepping into.</h1>
-          <p class="lead">Set the scene, guide the adventure, and share a private link with each player.</p>
+          <p class="lead">Set the scene, guide the adventure, and share a private code or link with each player.</p>
         </div>
       </div>
       <div class="studio-layout">
@@ -72,7 +72,7 @@
                 </select>
               </div>
               <div class="field hidden" id="child-count-field">
-                <label class="field-label" for="child-count-input">How many players?<small>Each player gets a private link and a fair randomized turn. Up to 20 players.</small></label>
+                <label class="field-label" for="child-count-input">How many players?<small>Each player gets a private code and a fair randomized turn. Up to 20 players.</small></label>
                 <input id="child-count-input" type="number" min="2" max="20" step="1" value="2">
               </div>
               <div class="field" id="participant-names-field">
@@ -142,8 +142,8 @@
               <button class="button button-outline" id="new-session" type="button" title="End the current adventure on every player's screen and prepare a new one.">New session</button>
             </div>
             <div class="share-card">
-              <strong>Private player links</strong>
-              <p>Each player's name labels their private link and is woven into the shared story. Everyone sees the same adventure, but only the player whose turn it is can choose.</p>
+              <strong>Invite your players</strong>
+              <p>Send each player their own code. Codes work once and expire after 30 minutes. Players enter them on StoryBridge Play. Keep codes and links private.</p>
               <div id="participant-links"></div>
             </div>
           </div>

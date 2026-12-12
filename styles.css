@@ -120,6 +120,15 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .share-row { display: flex; gap: 8px; }
 .share-row input { min-width: 0; height: 39px; font-size: 10px; }
 .share-row .button { padding: 9px 12px; white-space: nowrap; }
+.participant-invite + .participant-invite { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff24; }
+.participant-invite > strong { display: block; margin-bottom: 6px; overflow-wrap: anywhere; }
+.join-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.join-code-value { color: #ffe28a; font-size: 15px; font-weight: 800; letter-spacing: .08em; }
+.join-code-row .button { padding: 8px 10px; }
+.participant-invite .join-code-status { margin: 5px 0; }
+.participant-invite details { margin-top: 6px; }
+.participant-invite summary { color: var(--muted); font-size: 11px; cursor: pointer; }
+.participant-invite details .share-row { margin-top: 6px; }
 .preview-section { min-width: 0; }
 .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 3px 4px 12px; }
 .preview-head h2 { font-size: 13px; margin: 0; }
@@ -177,6 +186,10 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .child-main { width: 100%; max-width: 1030px; min-width: 0; flex: 1; margin: 0 auto; padding: 20px clamp(14px, 4vw, 35px) 30px; }
 .child-loading { max-width: 520px; text-align: center; margin: 70px auto; padding: 35px 24px; }
 .child-loading h1 { font-size: 28px; }
+.join-form { max-width: 330px; margin: 22px auto 0; text-align: left; }
+.join-form input { height: 54px; text-align: center; font-size: 22px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.join-form .button { min-height: 48px; font-size: 14px; }
+.join-form #resume-adventure { margin-top: 10px; }
 .quest-progress { display: flex; align-items: center; gap: 12px; margin: 0 4px 15px; color: #748077; font-size: 10px; font-weight: 700; }
 .quest-progress .track { flex: 1; height: 7px; background: #e3e5dc; border-radius: 99px; overflow: hidden; }
 .quest-progress .track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #73a981, #eac766); transition: width .4s ease; }
@@ -222,6 +235,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .landing-main h1 { font: 700 clamp(38px, 7vw, 60px)/1.05 Georgia, "Times New Roman", serif; }
 .landing-main .lead { margin: 0 auto; max-width: 525px; font-size: 16px; }
 .landing-actions { margin-top: 24px; }
+.landing-actions .button + .button { margin-left: 8px; }
 .landing-actions .button { min-height: 48px; }
 .landing-actions p { color: var(--muted); font-size: 11px; margin: 12px 0 0; }
 .landing-note { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 29px; padding: 11px 14px; border-radius: 18px; background: #fffefa; color: #667269; font-size: 10px; text-align: left; }
@@ -453,7 +467,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   body.dark-theme:not(.child-body) .player-readiness-list { max-height: clamp(42px, 8vh, 68px); }
   body.dark-theme:not(.child-body) .share-card { margin-top: 9px; padding: 9px; }
   body.dark-theme:not(.child-body) .share-card p { margin: 3px 0 6px; font-size: 9px; }
-  body.dark-theme:not(.child-body) #participant-links { max-height: clamp(48px, 11vh, 100px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  body.dark-theme:not(.child-body) #participant-links { max-height: clamp(140px, 24vh, 250px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
   body.dark-theme:not(.child-body) .share-row input { height: 34px; }
   body.dark-theme:not(.child-body) .share-row .button { padding: 7px 9px; font-size: 10px; }
   body.dark-theme:not(.child-body) .preview-section { min-height: 0; overflow: hidden; }

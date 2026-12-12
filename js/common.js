@@ -292,6 +292,49 @@
     });
   }
 
+  function makeJoinCode() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    return Array.from(window.crypto.getRandomValues(new Uint8Array(10)), function (byte) {
+      return alphabet[byte & 31];
+    }).join("");
+  }
+
+  function normalizeJoinCode(code) {
+    return code.toUpperCase().replace(/[\s-]/g, "");
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  function hexToBytes(hex) {
+    return new Uint8Array(hex.match(/../g).map(function (pair) { return parseInt(pair, 16); }));
+  }
+
+  async function joinCodeKey(code) {
+    var material = new TextEncoder().encode("StoryBridge join code v1:" + code);
+    var hash = await window.crypto.subtle.digest("SHA-256", material);
+    return window.crypto.subtle.importKey("raw", hash, "AES-GCM", false, ["encrypt", "decrypt"]);
+  }
+
+  async function encryptJoinToken(code, token) {
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    var encrypted = await window.crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: iv }, await joinCodeKey(code), new TextEncoder().encode(token));
+    return { encryptedToken: bytesToHex(new Uint8Array(encrypted)), iv: bytesToHex(iv) };
+  }
+
+  async function decryptJoinToken(code, encryptedToken, iv) {
+    if (!/^[a-f0-9]{160}$/.test(encryptedToken) || !/^[a-f0-9]{24}$/.test(iv)) {
+      throw new Error("Invalid join response");
+    }
+    var decrypted = await window.crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: hexToBytes(iv) }, await joinCodeKey(code), hexToBytes(encryptedToken));
+    var token = new TextDecoder().decode(decrypted);
+    if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Invalid player token");
+    return token;
+  }
+
   function toast(message) {
     var element = document.getElementById("toast");
     if (!element) return;
@@ -321,9 +364,13 @@
     choiceGateMessage: choiceGateMessage,
     formatTime: formatTime,
     getClient: getClient,
+    decryptJoinToken: decryptJoinToken,
+    encryptJoinToken: encryptJoinToken,
     hashToken: hashToken,
+    makeJoinCode: makeJoinCode,
     makeUuid: makeUuid,
     makeToken: makeToken,
+    normalizeJoinCode: normalizeJoinCode,
     secondsUntilNextChoice: secondsUntilNextChoice,
     sceneText: sceneText,
     scenes: scenes,

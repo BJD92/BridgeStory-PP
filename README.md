@@ -1,6 +1,6 @@
 # StoryBridge Studio
 
-**Where Stories Connect.** StoryBridge Studio is a collaborative adventure website with a private Game Master portal and separate Player pages. Responsive layouts adapt to laptop, tablet, and phone viewports. The Game Master Studio requires Supabase Auth; players join through private, unguessable links and cannot access the studio without an account. Database row-level security protects sessions, and private-link RPC functions only expose the story fields required by each session.
+**Where Stories Connect.** StoryBridge Studio is a collaborative adventure website with a private Game Master portal and separate Player pages. Responsive layouts adapt to laptop, tablet, and phone viewports. The Game Master Studio requires Supabase Auth; players join through individual private codes or links and cannot access the studio without an account. Database row-level security protects sessions, and private-link RPC functions only expose the story fields required by each session.
 
 On laptop and landscape iPad screens, the player page places the illustration beside the story. Challenge answers sit side by side where space allows and stack on narrow phones. Longer stories remain accessible by scrolling.
 
@@ -11,15 +11,17 @@ The initial Game Master preview uses the bundled `example-story.jpg` illustratio
 ## Set up Supabase
 
 1. Create a Supabase project and enable Email authentication.
-2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor. It adds AI story storage, chapter pacing and challenges, the Children/Adults audience field, shared discussion notes, illustration selection, private participant links with randomized turns, and group readiness tracking. Reapply it after schema updates; its changes are safe to run again.
+2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor. Then apply [`supabase/join-codes.sql`](supabase/join-codes.sql) on either project. These scripts add AI story storage, pacing and challenges, private participant access, join codes and group readiness tracking. They can be reapplied.
 3. `js/config.js` contains the project's URL and public publishable key. The key is intended for browser use; never put a `service_role` or secret key in this website.
 4. Public sign-ups are disabled for the connected project. In Supabase Authentication, add/invite the Game Master's account from the project dashboard. The app intentionally has no public account-creation form.
-5. Serve this folder from a static web host or local HTTP server. The Supabase client requires `http://` or `https://`; opening the HTML files directly with `file://` will not work. Add the deployed site URL to Supabase Auth's allowed redirect URLs.
-6. Open `/parent.html` and sign in as the Game Master. Choose one player or a group, enter each name and illustration appearance, confirm the roster, and select the audience. Choose Children if the group includes any children. For groups, each player gets a separate private link to the same adventure and a randomized turn. Groups are limited to 20 players. Player names, illustration choices, story audience, and story details are sent to OpenAI; avoid sensitive information and keep the links private.
+5. Serve this folder from a static web host using HTTPS, or from `localhost` for local testing. Secure browser cryptography is required; opening the HTML files directly with `file://` or using ordinary HTTP on another device is not supported. Add the deployed site URL to Supabase Auth's allowed redirect URLs.
+6. Open `/parent.html` and sign in as the Game Master. Choose one player or a group, enter each name and illustration appearance, confirm the roster, and select the audience. Choose Children if the group includes any children. For groups, each player gets a separate private code and link to the same adventure and a randomized turn. Groups are limited to 20 players. Player names, illustration choices, story audience, and story details are sent to OpenAI; avoid sensitive information and keep codes and links private.
 
-`index.html` is the welcome page, `parent.html` is the authenticated Game Master Studio, and `story.html?token=...` is the Player page. Each player link permits one active browser profile at a time; tabs in the same profile share a connection. After two minutes without a connection heartbeat (for example, when the page is closed or backgrounded), another device can connect. The Game Master can also release a player's connection from Player check-in. The disconnected player can use **Try connecting again** after a connection becomes available. Browser storage must be enabled for reconnecting.
+`index.html` is the welcome page, `parent.html` is the authenticated Game Master Studio, and `story.html` is the Player page. Each player receives their own code when the adventure is created. Send the code privately; the player opens **Join with a player code** on the website and enters it. Codes expire after 30 minutes and can be used once. **New code** replaces the previous code for that player without changing their existing link. If a code expires, is used, or a connection fails after redemption, ask the Game Master for a new one. The Player page offers **Continue last adventure** on the same browser after joining; clearing browser storage removes this option.
 
-The player URL remains a bearer link: anyone who has it can claim an available connection. The lock does not verify a person's identity or prevent copying browser data, so keep links private. It does not revoke images already downloaded or shared separately.
+Existing `story.html?token=...` player links remain available in the Studio under **Or share a private link**. Whether joining by code or link, each player permits one active browser profile at a time; tabs in the same profile share a connection. After two minutes without a connection heartbeat (for example, when the page is closed or backgrounded), another device can connect. The Game Master can also release a player's connection from Player check-in. The disconnected player can use **Try connecting again** after a connection becomes available. Browser storage must be enabled for reconnecting.
+
+Codes and player URLs are bearer credentials: anyone who has one can claim an available connection. The lock does not verify a person's identity or prevent copying browser data, so keep both private. Join codes are stored as hashes; the player token is encrypted using the code before it is sent to Supabase. Redemption is limited to 60 attempts per minute across the project, so heavy use or abuse may temporarily delay everyone joining. The lock does not revoke images already downloaded or shared separately.
 
 ## Session pacing
 
@@ -31,7 +33,7 @@ The Game Master can choose how many chapters have challenges, from zero to one f
 
 Built-in challenges use preset riddles, number patterns, and equations. AI challenges are generated from the current story concept and scene for the selected audience; those details are sent to OpenAI and AI usage charges apply. AI can produce unclear or incorrect puzzles, so the Game Master can use **Generate AI replacement** or **Skip challenge** in the Player View. Failed generation is shown explicitly and can be retried using a replacement or skipped. The Game Master Studio or the active player's page can start generation; a server-side lease prevents simultaneous requests from generating multiple puzzles. Answers are stored and checked on the server and are not included in the player page.
 
-Keep the Game Master Studio open during play: refreshing it currently loses the studio's in-memory active session and player links, including access to the challenge recovery controls.
+Keep the Game Master Studio open during play: refreshing it currently loses the studio's in-memory active session, player links and ability to create replacement codes, including access to the challenge recovery controls.
 
 ## Set up AI generation
 
@@ -63,4 +65,4 @@ The local website can call the deployed Supabase Edge Function, so you can keep 
 
 Use the VS Code Live Server extension or another static HTTP server, then open its `/parent.html` address after configuring Supabase. Do not open the files directly with `file://`, and do not expose a server-side service key in the browser.
 
-Run the focused choice-gating tests with Node.js: `node --test tests\challenge-gating.test.cjs`.
+Run the focused tests with Node.js: `node --test tests\challenge-gating.test.cjs tests\join-code.test.cjs`.

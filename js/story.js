@@ -24,6 +24,7 @@
     $("child-message").querySelector("h1").textContent = title;
     $("child-message").querySelector(".lead").textContent = message;
     $("child-story").classList.add("hidden");
+    $("join-form").classList.add("hidden");
   }
 
   function connectionError(error) {
@@ -565,6 +566,45 @@
   $("read-aloud").addEventListener("click", readAloud);
   $("child-start").addEventListener("click", toggleTimer);
   $("child-pause").addEventListener("click", toggleTimer);
+  $("join-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var code = window.StoryBridge.normalizeJoinCode($("join-code").value);
+    if (!/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/.test(code)) {
+      $("join-message").textContent = "Check your code and try again. It has 10 letters and numbers.";
+      return;
+    }
+    $("join-submit").disabled = true;
+    $("join-message").textContent = "Finding your adventure...";
+    try {
+      var result = await client.rpc("redeem_adventure_join_code", { p_code: code });
+      if (result.error) throw result.error;
+      if (!result.data || result.data.status === "invalid") {
+        $("join-message").textContent = "This code isn't available. Check it or ask your Game Master for a new one.";
+        return;
+      }
+      if (result.data.status === "busy") {
+        $("join-message").textContent = "Too many join attempts. Please wait a minute and try again.";
+        return;
+      }
+      if (result.data.status !== "ok") throw new Error("Invalid join response");
+      var joinedToken = await window.StoryBridge.decryptJoinToken(code, result.data.encrypted_token, result.data.token_iv);
+      window.localStorage.setItem("storybridge.last-joined-token", joinedToken);
+      window.location.assign(new URL("story.html?token=" + encodeURIComponent(joinedToken), window.location.href).href);
+    } catch (error) {
+      $("join-message").textContent = "Couldn't finish joining. Check your connection and ask your Game Master for a new code if needed.";
+    } finally {
+      $("join-submit").disabled = false;
+    }
+  });
+  $("resume-adventure").addEventListener("click", function () {
+    try {
+      var savedToken = window.localStorage.getItem("storybridge.last-joined-token") || "";
+      if (!/^[a-f0-9]{64}$/.test(savedToken)) throw new Error("No saved adventure");
+      window.location.assign(new URL("story.html?token=" + encodeURIComponent(savedToken), window.location.href).href);
+    } catch (error) {
+      $("join-message").textContent = "Couldn't open the saved adventure. Ask your Game Master for a new code.";
+    }
+  });
   $("retry-connection").addEventListener("click", function () {
     try {
       newConnection();
@@ -581,7 +621,10 @@
   try {
     client = window.StoryBridge.getClient();
     if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
-      showMessage("Ready for an adventure?", "Ask your Game Master to share your private player link.");
+      showMessage("Ready for an adventure?", "Ask your Game Master for your private player code.");
+      $("join-form").classList.remove("hidden");
+      var savedToken = window.localStorage.getItem("storybridge.last-joined-token") || "";
+      $("resume-adventure").classList.toggle("hidden", !/^[a-f0-9]{64}$/.test(savedToken));
     } else {
       connection = window.localStorage.getItem("storybridge.connection." + token) || "";
       if (!/^[a-f0-9]{64}$/i.test(connection)) newConnection();
