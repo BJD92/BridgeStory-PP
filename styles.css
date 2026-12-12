@@ -56,6 +56,14 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .tiny-note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 16px 0 0; }
 .form-message { color: #9c4a37; font-size: 11px; line-height: 1.5; min-height: 16px; margin: 7px 0; }
 .form-message.success { color: var(--green-dark); }
+.studio-workspace { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.studio-settings summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 18px; font-weight: 750; }
+.studio-settings summary::after { content: "+"; color: var(--muted); font-size: 20px; }
+.studio-settings[open] summary::after { content: "−"; }
+.studio-settings summary small { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 600; }
+.studio-settings form { margin-top: 20px; }
+.studio-workspace > .form-message { margin: 0; }
+#studio.session-active .page-heading { display: none; }
 .studio-layout { display: grid; grid-template-columns: minmax(310px, .87fr) minmax(390px, 1.13fr); gap: 24px; align-items: stretch; }
 .studio-form { padding: clamp(20px, 2.5vw, 31px); }
 .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 23px; }
@@ -98,7 +106,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .duration-card b { font-size: 17px; color: var(--green); white-space: nowrap; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .form-actions .button-primary { flex: 1; }
-.session-controls { margin-top: 22px; padding-top: 19px; border-top: 1px solid var(--line); }
+.session-controls { margin-top: 0; }
 .player-readiness { margin-bottom: 10px; padding: 10px; border: 1px solid #ffffff2a; border-radius: 12px; background: #17193666; }
 .player-readiness-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .player-readiness-heading strong { font-size: 11px; }
@@ -130,6 +138,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .participant-invite summary { color: var(--muted); font-size: 11px; cursor: pointer; }
 .participant-invite details .share-row { margin-top: 6px; }
 .preview-section { min-width: 0; }
+.preview-waiting { padding: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 3px 4px 12px; }
 .preview-head h2 { font-size: 13px; margin: 0; }
 .preview-head span { font-size: 10px; color: var(--muted); }
@@ -437,6 +446,9 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   body.dark-theme:not(.child-body) #studio .page-heading h1 { font-size: clamp(24px, 2.6vw, 36px); margin: 3px 0 5px; }
   body.dark-theme:not(.child-body) #studio .page-heading .eyebrow { margin-bottom: 4px; }
   body.dark-theme:not(.child-body) #studio .page-heading .lead { font-size: clamp(11px, 1vw, 13px); line-height: 1.4; }
+  body.dark-theme:not(.child-body) .studio-workspace { flex: 1 1 0; }
+  body.dark-theme:not(.child-body) .studio-settings { flex: 1 1 0; }
+  body.dark-theme:not(.child-body) .studio-workspace.has-session .studio-settings { flex: 0 1 auto; max-height: 40%; }
   body.dark-theme:not(.child-body) .studio-layout { flex: 1 1 0; grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr); grid-template-rows: minmax(0, 1fr); min-height: 0; gap: clamp(10px, 1.5vw, 20px); }
   body.dark-theme:not(.child-body) .studio-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: clamp(12px, 1.8vh, 20px); }
   body.dark-theme:not(.child-body) .studio-form .panel-heading { margin-bottom: clamp(8px, 1.4vh, 15px); }
@@ -462,7 +474,7 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
   body.dark-theme:not(.child-body) .form-message { min-height: 0; margin: 4px 0; }
   body.dark-theme:not(.child-body) .studio-form .form-actions { gap: 7px; margin-top: clamp(8px, 1.2vh, 13px); }
   body.dark-theme:not(.child-body) .studio-form .form-actions .button { min-height: 36px; padding: 8px 10px; font-size: 10px; }
-  body.dark-theme:not(.child-body) .session-controls { position: sticky; bottom: -12px; z-index: 3; margin-top: 12px; padding: 10px 0 12px; background: linear-gradient(145deg, #25214f, #1d284d); }
+  body.dark-theme:not(.child-body) .session-controls { margin-top: 0; }
   body.dark-theme:not(.child-body) .session-controls .form-actions { margin-top: 8px; }
   body.dark-theme:not(.child-body) .session-controls .form-actions .button { min-height: 34px; padding: 7px 9px; font-size: 10px; }
   body.dark-theme:not(.child-body) .player-readiness { margin-bottom: 7px; padding: 7px; }

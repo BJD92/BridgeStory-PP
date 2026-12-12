@@ -12,6 +12,8 @@ The initial Game Master preview uses the bundled `example-story.jpg` illustratio
 
 1. Create a Supabase project and enable Email authentication.
 2. Install [`supabase/schema.sql`](supabase/schema.sql) on a new project. For an existing project, apply the current [`supabase/ai.sql`](supabase/ai.sql) in the SQL Editor. Then apply [`supabase/join-codes.sql`](supabase/join-codes.sql), [`supabase/finish-adventure.sql`](supabase/finish-adventure.sql), [`supabase/story-twists.sql`](supabase/story-twists.sql), [`supabase/teamwork-challenges.sql`](supabase/teamwork-challenges.sql), and [`supabase/characters.sql`](supabase/characters.sql) on either project. These scripts add AI story storage, pacing and challenges, private participant access, join codes, group readiness tracking, private story twists, teamwork clues, and character creation. They can be reapplied. Apply the scripts before deploying the matching Edge Function and website.
+
+   The current `ai.sql` can also be reapplied after story twists are installed; it retains their triggers. Run database updates when no adventure is active.
 3. `js/config.js` contains the project's URL and public publishable key. The key is intended for browser use; never put a `service_role` or secret key in this website.
 4. Public sign-ups are disabled for the connected project. In Supabase Authentication, add/invite the Game Master's account from the project dashboard. The app intentionally has no public account-creation form.
 5. Serve this folder from a static web host using HTTPS, or from `localhost` for local testing. Secure browser cryptography is required; opening the HTML files directly with `file://` or using ordinary HTTP on another device is not supported. Add the deployed site URL to Supabase Auth's allowed redirect URLs. If you use exact page URLs for authentication redirects, allow the new `/host.html` URL too.
@@ -27,7 +29,7 @@ Codes and player URLs are bearer credentials: anyone who has one can claim an av
 
 ## Session pacing
 
-In the final chapter, each player can choose **Finish adventure**. A solo adventure ends immediately; a group waits until every player has confirmed, then ends and returns everyone to the code page. If the timer reaches zero during the final chapter, it stops while players finish. If it runs out before the final chapter, the adventure ends as before and players can return to the code page. The Game Master can end an adventure early with **New session** if someone cannot finish. Updating the story resets finish confirmations.
+In the final chapter, each player can choose **Finish adventure**. A solo adventure ends immediately; a group waits until every player has confirmed, then ends and returns everyone to the code page. If the timer reaches zero during the final chapter, it stops while players finish. If it runs out before the final chapter, the adventure ends as before and players can return to the code page. **New session** ends the current adventure early if needed, releases its player connections and prepares the Studio for another adventure. Connected player pages return to the code page when they next refresh; offline or backgrounded pages do so when they reconnect or become active. Updating the story resets finish confirmations.
 
 The Game Master can optionally select a personalised final chapter. The AI is asked to give each protagonist a positive moment and reflect the recorded choices and solved challenges, without inventing contributions. This is guidance, not a guarantee of the generated result. Recorded choice turns and solved challenge text are sent to OpenAI when generating this ending; older adventures may have less detailed history. Changing the setting with **Update Story** restarts the adventure and clears its progress, like other story updates.
 
@@ -44,6 +46,10 @@ For group adventures, the Game Master can enable teamwork for built-in challenge
 Built-in challenges use preset riddles, number patterns, and equations. AI challenges are generated from the current story concept and scene for the selected audience; those details are sent to OpenAI and AI usage charges apply. AI can produce unclear or incorrect puzzles, so the Game Master can use **Generate AI replacement** or **Skip challenge** in the Player View. Failed generation is shown explicitly and can be retried using a replacement or skipped. The Game Master Studio or the active player's page can start generation; a server-side lease prevents simultaneous requests from generating multiple puzzles. Answers are stored and checked on the server and are not included in the player page.
 
 Keep the Game Master Studio open during play: refreshing it currently loses the studio's in-memory active session, player links and ability to create replacement codes, including access to the challenge recovery controls.
+
+After an adventure is created, the Studio settings collapse and the active adventure and live Player View appear. Reopen the settings to edit them; the Player View continues to show the saved adventure until **Update Story** applies the changes. Player-specific information, such as private teamwork clues, is not shown in the shared view.
+
+For the automatic return to player codes, apply the current `supabase/ai.sql` to existing projects and publish the updated website. Reload any already-open Player and Studio pages after updating.
 
 ## Set up AI generation
 
@@ -69,10 +75,12 @@ Keep the Game Master Studio open during play: refreshing it currently loses the 
 5. The Game Master's **Create Linked Adventure** and **Update Story** actions generate the first chapter and its illustration. When the player whose turn it is, or the Game Master preview, chooses an option, the function creates the next chapter from the story so far and selected choice, with a matching audience-specific illustration. Replaced chapter images are removed from Storage. If illustration generation fails, check the Edge Function logs for the OpenAI error code, parameter, and request ID; prompts and story content are not logged.
    Existing adventures need **Update Story** once to regenerate the opening chapter for the chapter-by-chapter format.
 
+Temporary OpenAI errors may be retried once, and malformed chapter responses may be regenerated once. Retries can increase wait times and AI charges. Image requests with an uncertain network outcome are not repeated automatically. If a chapter save cannot be confirmed, the page checks the latest adventure before offering another attempt; an unused illustration may remain in Storage when its save outcome is uncertain. Check the Edge Function logs for the failing stage and error details if problems continue.
+
 The local website can call the deployed Supabase Edge Function, so you can keep testing the site locally. The current local server is bound to `127.0.0.1`; an iPad cannot reach it until the site is served from a network-accessible address or hosted.
 
 ## Run locally
 
 Use the VS Code Live Server extension or another static HTTP server, then open its `/host.html` address after configuring Supabase. Do not open the files directly with `file://`, and do not expose a server-side service key in the browser.
 
-Run the focused tests with Node.js 22.13 or later: `node --test tests\challenge-gating.test.cjs tests\join-code.test.cjs tests\personalized-ending.test.cjs`.
+Run the focused tests with Node.js 22.13 or later: `node --test tests\ai-reliability.test.cjs tests\challenge-gating.test.cjs tests\join-code.test.cjs tests\personalized-ending.test.cjs tests\session-end.test.cjs`.

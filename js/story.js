@@ -127,6 +127,10 @@
   }
   function connectionError(error) {
     var message = error && error.message || "";
+    if (/^Adventure has ended$/i.test(message)) {
+      returnToJoin();
+      return true;
+    }
     if (!/Player (link already in use|connection released|connection expired)/i.test(message)) return false;
     connectionBlocked = true;
     stopLocalTimer();
@@ -147,19 +151,21 @@
   }
 
   function returnToJoin() {
+    connectionBlocked = true;
+    stopLocalTimer();
+    if (poller !== null) window.clearInterval(poller);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     try {
       if (window.localStorage.getItem("storybridge.last-joined-token") === token) {
         window.localStorage.removeItem("storybridge.last-joined-token");
       }
       window.localStorage.removeItem("storybridge.connection." + token);
-      stopLocalTimer();
-      if (poller !== null) window.clearInterval(poller);
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       window.location.replace(new URL("story.html", window.location.href).href);
     } catch (error) {
       finishError = "Couldn't return to the code page. Check browser storage and try again.";
       finishReturnPending = true;
-      render();
+      showMessage("This adventure has ended.", finishError);
+      $("join-form").classList.remove("hidden");
     }
   }
 
@@ -399,7 +405,7 @@
   }
 
   function render() {
-    if (!story) return;
+    if (!story || connectionBlocked) return;
     var adultAudience = story.audience === "adult";
     var count = window.StoryBridge.chapterCount(story);
     var chapter = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
@@ -544,21 +550,21 @@
   }
 
   async function refresh() {
-    if (document.hidden || !token || connectionBlocked) return;
+    if (document.hidden || !token || connectionBlocked) return false;
     var requestConnection = connection;
     var challengeVersion = challengeWriteVersion;
     var result = await client.rpc("get_child_adventure", { p_token: token, p_connection: requestConnection });
-    if (connectionBlocked || requestConnection !== connection) return;
+    if (connectionBlocked || requestConnection !== connection) return false;
     if (result.error) {
-      if (connectionError(result.error)) return;
+      if (connectionError(result.error)) return false;
       showMessage("This adventure link isn't available.", "Ask your Game Master to create a fresh private player link.");
-      return;
+      return false;
     }
     if (result.data) {
       var incoming = result.data;
-      if (incoming.completed_by_players) {
+      if (incoming.ended_by_parent || incoming.completed_by_players) {
         returnToJoin();
-        return;
+        return true;
       }
       maybeGenerateChallenge(incoming);
       if (story && challengeVersion !== challengeWriteVersion &&
@@ -572,7 +578,7 @@
         if (!story.paused && !story.ended) startLocalTimer();
         else stopLocalTimer();
         if (canFinishAdventure()) await updateFinishStatus(false);
-        return;
+        return true;
       }
 
       var timerModeChanged = incoming.paused !== story.paused || incoming.started !== story.started;
@@ -614,7 +620,9 @@
         finishStatus = null;
         finishError = "";
       }
+      return true;
     }
+    return false;
   }
 
   async function maybeGenerateChallenge(session) {
@@ -785,6 +793,8 @@
   async function choose(index) {
     if (busy || timerAtZeroSync || !window.StoryBridge.canChoose(story)) return;
     busy = true;
+    var sessionId = story.id;
+    var previousChapter = Number(story.chapter);
     render();
     var synced = await syncTimer(story.paused);
     if (!synced || !window.StoryBridge.canChoose(story)) {
@@ -794,24 +804,41 @@
       return;
     }
     var result;
+    var requestError;
     var requestConnection = connection;
     try {
       result = await client.functions.invoke("story-ai", {
-        body: { action: "advance", token: token, connection: requestConnection, choice_index: index }
+        body: { action: "advance", token: token, connection: requestConnection, choice_index: index,
+          expected_chapter: previousChapter }
       });
     } catch (error) {
+      requestError = error;
+    }
+    if (connectionBlocked || requestConnection !== connection) {
       busy = false;
-      window.StoryBridge.toast("The next story moment couldn't be created. Ask your Game Master to try again.");
+      return;
+    }
+    if (requestError || !result || result.error) {
+      var message = await window.StoryBridge.edgeErrorMessage(requestError || (result && result.error) ||
+        new Error("The AI service returned no response."));
+      var refreshed = false;
+      try {
+        refreshed = await refresh();
+      } catch (refreshError) {
+        refreshed = false;
+      }
+      if (!refreshed) message += " The latest adventure state couldn't be checked; check your connection before trying again.";
+      busy = false;
+      if (connectionBlocked || requestConnection !== connection || !story) return;
       render();
+      if (story.id === sessionId && Number(story.chapter) > previousChapter) {
+        window.StoryBridge.toast("The adventure has moved on to the next story moment.");
+      } else {
+        window.StoryBridge.toast(message + " Ask your Game Master for help if needed.");
+      }
       return;
     }
     busy = false;
-    if (connectionBlocked || requestConnection !== connection) return;
-    if (result.error) {
-      window.StoryBridge.toast("The next story moment couldn't be created. Ask your Game Master to try again.");
-      render();
-      return;
-    }
     story = applyParticipantTurn(result.data);
     render();
     window.StoryBridge.toast(story.ended ? "You reached the happy ending!" : "Lovely choice! The adventure continues…");
@@ -915,7 +942,7 @@
       refresh().catch(function () {
         showMessage("Couldn't load your adventure.", "Check your internet connection and ask your Game Master for help.");
       }).then(function () {
-        if (poller === null) {
+        if (poller === null && !connectionBlocked) {
           poller = window.setInterval(function () {
             refresh().catch(function () {
               showMessage("Couldn't refresh your adventure.", "Check your internet connection and try again.");

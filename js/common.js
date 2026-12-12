@@ -79,6 +79,19 @@
     return window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
   }
 
+  async function edgeErrorMessage(error) {
+    var message = error && error.message ? error.message : "The AI request failed.";
+    if (error && error.context && typeof error.context.clone === "function") {
+      try {
+        var details = await error.context.clone().json();
+        if (details && typeof details.error === "string") message = details.error;
+      } catch (parseError) {
+        return message;
+      }
+    }
+    return message;
+  }
+
   function formatTime(seconds) {
     var minutes = Math.floor(seconds / 60);
     return String(minutes).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
@@ -364,6 +377,7 @@
     choiceGateMessage: choiceGateMessage,
     formatTime: formatTime,
     getClient: getClient,
+    edgeErrorMessage: edgeErrorMessage,
     decryptJoinToken: decryptJoinToken,
     encryptJoinToken: encryptJoinToken,
     hashToken: hashToken,

@@ -183,7 +183,7 @@
       var result = await client.functions.invoke("story-ai", {
         body: { action: "suggest_twist", token: childToken }
       });
-      if (result.error) throw new Error(await edgeErrorMessage(result.error));
+      if (result.error) throw new Error(await window.StoryBridge.edgeErrorMessage(result.error));
       if (!currentSession || key !== currentSession.id + ":" + currentSession.chapter) return;
       if (!result.data || Number(result.data.chapter) !== Number(currentSession.chapter) ||
           typeof result.data.suggestion !== "string" || !result.data.suggestion.trim() ||
@@ -246,14 +246,14 @@
     var value = draft ? draft.text : window.StoryBridge.discussionNote(currentSession, chapter);
     var input = $("discussion-note");
     if (input.value !== value) input.value = value;
-    var storyDraft = Boolean(story.isDraft || !$("preview-generation-note").classList.contains("hidden"));
-    input.disabled = Boolean(currentSession.ended_by_parent || endingSession || updatingStory || signingOut || choiceBusy || storyDraft);
+    var awaitingCharacters = Boolean(currentSession.character_setup && !currentSession.generated_story && !currentSession.ended);
+    input.disabled = Boolean(currentSession.ended_by_parent || endingSession || updatingStory || signingOut || choiceBusy || awaitingCharacters);
     $("retry-discussion-note").classList.toggle("hidden", !discussionSaveError);
     $("discussion-note-status").textContent = discussionSaveError ||
       (discussionSavePromise || discussionDrafts.size ? "Saving notes. Wait for confirmation before choosing." :
         (chapter >= window.StoryBridge.chapterCount(currentSession) - 1 ?
           "Final chapter: notes are shared, but there is no next chapter to generate." :
-          discussionSaveNotice) || (storyDraft ? "Update or revert the story draft before adding notes." :
+          discussionSaveNotice) || (awaitingCharacters ? "Approve the characters before adding notes." :
           "Notes save automatically. Save confirmation appears here."));
   }
 
@@ -575,7 +575,7 @@
       }
     });
     if (result.error) {
-      throw new Error("AI story generation failed: " + await edgeErrorMessage(result.error));
+      throw new Error("AI story generation failed: " + await window.StoryBridge.edgeErrorMessage(result.error));
     }
     if (!result.data || !result.data.generated_story ||
         !Array.isArray(result.data.generated_story.chapters) ||
@@ -598,22 +598,9 @@
         body: { action: "cleanup", session_id: sessionId, paths: paths.slice(start, start + 18) }
       });
       if (result.error) {
-        throw new Error("Old illustrations couldn't be removed: " + await edgeErrorMessage(result.error));
+        throw new Error("Old illustrations couldn't be removed: " + await window.StoryBridge.edgeErrorMessage(result.error));
       }
     }
-  }
-
-  async function edgeErrorMessage(error) {
-    var message = error && error.message ? error.message : "The AI request failed.";
-    if (error && error.context && typeof error.context.clone === "function") {
-      try {
-        var details = await error.context.clone().json();
-        if (details && typeof details.error === "string") message = details.error;
-      } catch (parseError) {
-        return message;
-      }
-    }
-    return message;
   }
 
   function previewDraft() {
@@ -640,24 +627,20 @@
       draft.teamwork_challenges !== Boolean(currentSession.teamwork_challenges) ||
       draft.personalized_ending !== Boolean(currentSession.personalized_ending);
     var awaitingCharacters = Boolean(currentSession.character_setup && !currentSession.generated_story && !currentSession.ended);
-    if (changed || awaitingCharacters) {
-      draft.generated_story = null;
-      draft.challenge = null;
-      draft.isDraft = true;
-      $("preview-generation-note").textContent = awaitingCharacters ?
-        "Preview only. The opening story will be generated after the characters are approved." :
-        "Draft preview. Select Update Story to generate the revised AI adventure.";
-    } else {
-      $("preview-generation-note").textContent = "";
-    }
+    $("preview-generation-note").textContent = awaitingCharacters ?
+      "The opening story will be generated after the characters are approved." :
+      changed ? "Showing the saved adventure. Select Update Story to apply your settings." : "";
     $("preview-generation-note").classList.toggle("hidden", !changed && !awaitingCharacters);
-    showPreview(draft);
+    showPreview(currentSession);
   }
 
   function showPreview(story) {
     var count = window.StoryBridge.chapterCount(story);
     var index = Math.max(0, Math.min(count - 1, Number(story.chapter) || 0));
     var scene = window.StoryBridge.sceneForChapter(story, index);
+    var awaitingCharacters = Boolean(story.character_setup && !story.generated_story && !story.ended);
+    $("preview-waiting").classList.toggle("hidden", !awaitingCharacters);
+    $("preview-storybook").classList.toggle("hidden", awaitingCharacters);
     $("preview-storybook").classList.toggle("adult-audience", story.audience === "adult");
     $("preview-activity-title").textContent = story.audience === "adult" ? "Discuss at the Table" : "Try This Together";
     window.StoryBridge.showChapterImage($("preview-image"), story, index);
@@ -722,7 +705,7 @@
       button.type = "button";
       button.className = "choice";
       button.textContent = (choiceIndex === 0 ? "✦  " : "➜  ") + choice;
-      button.disabled = choiceBusy || story.isDraft || !window.StoryBridge.canChoose(story);
+      button.disabled = choiceBusy || !window.StoryBridge.canChoose(story);
       button.addEventListener("click", function () { selectPreviewChoice(choiceIndex); });
       $("preview-choices").appendChild(button);
     });
@@ -743,11 +726,9 @@
       window.StoryBridge.choiceGateMessage(story);
     $("preview-guidance").textContent = choiceBusy ?
       "AI is creating the next story moment and illustration..." :
-      timerAtZeroSync ? "Checking the adventure timer..." :
-      story.isDraft ? "Update Story to save this draft before making choices." :
-      turnMessage;
+      timerAtZeroSync ? "Checking the adventure timer..." : turnMessage;
     $("preview-choices").querySelectorAll("button").forEach(function (button) {
-      button.disabled = choiceBusy || timerAtZeroSync || story.isDraft || !previewOwnsTurn;
+      button.disabled = choiceBusy || timerAtZeroSync || !previewOwnsTurn;
     });
   }
 
@@ -973,7 +954,9 @@
       challengeGenerationErrorId = "";
     }
     updateParticipantFields();
-    $("session-controls").classList.remove("hidden");
+    $("active-adventure").classList.remove("hidden");
+    $("studio-workspace").classList.add("has-session");
+    $("studio").classList.add("session-active");
     $("update-session").disabled = false;
     $("create-session").textContent = "✦  Create Another Linked Adventure";
     renderParticipantLinks(story.id);
@@ -1021,7 +1004,7 @@
       var result = await client.functions.invoke("story-ai", {
         body: { action: "generate_challenge", session_id: session.id, challenge_id: challenge.id }
       });
-      if (result.error) throw new Error(await edgeErrorMessage(result.error));
+      if (result.error) throw new Error(await window.StoryBridge.edgeErrorMessage(result.error));
       if (!result.data || typeof result.data.claimed !== "boolean") {
         throw new Error("The AI service returned an invalid challenge confirmation.");
       }
@@ -1156,7 +1139,7 @@
   }
 
   async function pollSession() {
-    if (!currentSession || document.hidden || endingSession || updatingStory) return;
+    if (!currentSession || document.hidden || endingSession || updatingStory) return false;
     var sessionId = currentSession.id;
     var notesVersion = discussionWriteVersion;
     var challengeVersion = challengeWriteVersion;
@@ -1165,15 +1148,15 @@
       result = await client.from("adventure_sessions").select("*").eq("id", currentSession.id).maybeSingle();
     } catch (error) {
       setMessage("studio-message", "Couldn't refresh session: " + error.message);
-      return;
+      return false;
     }
     if (result.error) {
       setMessage("studio-message", "Couldn't refresh session: " + result.error.message);
-      return;
+      return false;
     }
-    if (endingSession || updatingStory || !currentSession || currentSession.id !== sessionId) return;
-    if (!result.data) return;
-    if (challengeVersion !== challengeWriteVersion) return;
+    if (endingSession || updatingStory || !currentSession || currentSession.id !== sessionId) return false;
+    if (!result.data) return false;
+    if (challengeVersion !== challengeWriteVersion) return false;
     var previousSession = currentSession;
     var timerModeChanged = result.data.paused !== previousSession.paused ||
       result.data.started !== previousSession.started;
@@ -1191,6 +1174,7 @@
     showSession(currentSession);
     if (timerModeChanged || sessionEnded || challengeHoldChanged) tickLocalTimer();
     await refreshParticipantReadiness(sessionId);
+    return true;
   }
 
   async function selectPreviewChoice(choiceIndex) {
@@ -1202,6 +1186,7 @@
     }
     choiceBusy = true;
     var sessionId = currentSession.id;
+    var previousChapter = Number(currentSession.chapter);
     renderDiscussionNotes(currentSession);
     if (!await flushDiscussionNotes()) {
       choiceBusy = false;
@@ -1226,27 +1211,32 @@
       return;
     }
     var result;
+    var requestError;
     try {
       result = await client.functions.invoke("story-ai", {
-        body: { action: "advance", token: childToken, choice_index: choiceIndex, as_game_master: true }
+        body: { action: "advance", token: childToken, choice_index: choiceIndex, as_game_master: true,
+          expected_chapter: previousChapter }
       });
     } catch (error) {
-      choiceBusy = false;
-      if (!currentSession || currentSession.id !== sessionId || endingSession) return;
-      showSession(currentSession);
-      setMessage("studio-message", "Couldn't save that choice: " + error.message);
-      return;
+      requestError = error;
     }
     if (!currentSession || currentSession.id !== sessionId || endingSession) {
       choiceBusy = false;
       return;
     }
-    if (result.error) {
-      var errorMessage = await edgeErrorMessage(result.error);
+    if (requestError || !result || result.error) {
+      var errorMessage = await window.StoryBridge.edgeErrorMessage(requestError || (result && result.error) ||
+        new Error("The AI service returned no response."));
+      var refreshed = await pollSession();
       choiceBusy = false;
       if (!currentSession || currentSession.id !== sessionId || endingSession) return;
       showSession(currentSession);
-      setMessage("studio-message", "Couldn't generate the next story moment: " + errorMessage);
+      if (Number(currentSession.chapter) > previousChapter) {
+        setMessage("studio-message", "The adventure has moved on to the next story moment.", true);
+      } else {
+        setMessage("studio-message", "Couldn't generate the next story moment: " + errorMessage +
+          (refreshed ? "" : " The latest adventure state couldn't be checked; check your connection before trying again."));
+      }
       return;
     }
     currentSession = result.data;
@@ -1350,6 +1340,7 @@
       readinessError = "";
       childToken = childParticipants[0].token;
       showSession(participantSetup.data);
+      $("studio-settings").open = false;
       stopLocalTimer();
       setMessage("studio-message", values.character_setup ?
         "Share each player's private code or link so they can create a character." :
@@ -1533,7 +1524,7 @@
       setMessage("studio-message", "Save the discussion notes before ending the session.");
       return;
     }
-    if (currentSession && !currentSession.ended_by_parent && !currentSession.completed_by_players) {
+    if (currentSession) {
       stopLocalTimer();
       $("new-session").disabled = true;
       $("create-session").disabled = true;
@@ -1546,7 +1537,10 @@
           p_session_id: sessionId
         });
         if (result.error) throw result.error;
-        if (!result.data) throw new Error("The server returned no updated adventure.");
+        if (!result.data || !result.data.ended ||
+            !(result.data.ended_by_parent || result.data.completed_by_players)) {
+          throw new Error("The server did not confirm the adventure ended.");
+        }
         if (!currentSession || currentSession.id !== sessionId) {
           endingSession = false;
           if (currentSession) showSession(currentSession);
@@ -1581,13 +1575,16 @@
     choiceBusy = false;
     stopLocalTimer();
     timerAtZeroSync = false;
-    $("session-controls").classList.add("hidden");
+    $("active-adventure").classList.add("hidden");
+    $("studio-workspace").classList.remove("has-session");
+    $("studio").classList.remove("session-active");
+    $("studio-settings").open = true;
     $("update-session").disabled = true;
     $("new-session").disabled = false;
     $("create-session").disabled = false;
     $("create-session").textContent = "✦  Create Linked Adventure";
     setMessage("studio-message", sessionId ?
-      "The current adventure has ended on every player's screen. Create a new session when you're ready." :
+      "The adventure has ended. Players will return to the code page when connected. Create a new session when you're ready." :
       "Create a new session when you're ready.", true);
   }
 
