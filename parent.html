@@ -94,7 +94,7 @@
             <div class="field">
               <label class="field-label" for="concept">What's the adventure about?<small>One sentence is plenty</small></label>
               <textarea id="concept" maxlength="400" required>A tiny dragon has lost the moonstone that lights up the forest.</textarea>
-              <p class="tiny-note">Story audience, player names, illustration choices, story details, and scenes are sent to OpenAI to create text and illustrations. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. Image-generation charges apply. Avoid entering sensitive information.</p>
+              <p class="tiny-note">Story audience, player names, illustration choices, story details, and scenes are sent to OpenAI to create text, illustrations, and AI challenges. Each chapter is generated and illustrated as the adventure unfolds. Images are stored in a public-read, unlisted bucket. AI usage and image-generation charges apply. Avoid entering sensitive information.</p>
             </div>
             <div class="field"><label class="field-label" for="story-tone">Story Feeling</label>
               <select id="story-tone">
@@ -104,15 +104,29 @@
                 <option value="brave">Brave &amp; Bold</option>
               </select>
             </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="chapter-count-input">Number of chapters<small>Three minutes each. Updating keeps the original count.</small></label>
+                <input id="chapter-count-input" type="number" min="1" step="1" value="10" required>
+              </div>
+              <div class="field">
+                <label class="field-label" for="challenge-count-input">Number of challenges<small>Random chapters before the ending; 0 means none.</small></label>
+                <input id="challenge-count-input" type="number" min="0" step="1" value="0" required>
+              </div>
+            </div>
             <div class="field">
-              <label class="field-label" for="chapter-count-input">Number of chapters<small>For new adventures. Each chapter has three active minutes; updating a story keeps its original count.</small></label>
-              <input id="chapter-count-input" type="number" min="1" step="1" value="10" required>
+              <label class="field-label" for="challenge-source">Challenge source<small>AI challenges use the current story scene and may need Game Master review.</small></label>
+              <select id="challenge-source">
+                <option value="builtin">Built-in puzzles</option>
+                <option value="ai">AI-generated puzzles</option>
+                <option value="mixed">A mix of both</option>
+              </select>
             </div>
             <div class="duration-card"><div><strong id="duration-title">A 30-minute Adventure</strong><small id="duration-detail">10 story moments, each with three active minutes.</small></div><b id="duration-total">~30 min</b></div>
             <p class="form-message" id="studio-message" role="status" aria-live="polite"></p>
             <div class="form-actions">
               <button class="button button-primary" id="create-session" type="submit">✦ &nbsp;Create Linked Adventure</button>
-              <button class="button button-outline" id="update-session" type="button" title="Restart the story with the current settings and clear its discussion notes." disabled>Update Story</button>
+              <button class="button button-outline" id="update-session" type="button" title="Restart the story, clear discussion notes, and choose new challenge chapters." disabled>Update Story</button>
             </div>
           </form>
           <div class="session-controls hidden" id="session-controls">
@@ -146,6 +160,15 @@
               <p class="story-copy" id="preview-copy"></p>
               <p class="preview-generation-note hidden" id="preview-generation-note"></p>
               <div class="preview-activity"><strong id="preview-activity-title">Try This Together</strong><p id="preview-activity"></p></div>
+              <details class="preview-activity hidden" id="preview-challenge" aria-labelledby="preview-challenge-title">
+                <summary><strong id="preview-challenge-title">Chapter challenge</strong> <span id="preview-challenge-status"></span></summary>
+                <p id="preview-challenge-question"></p>
+                <ol id="preview-challenge-options"></ol>
+                <div class="form-actions" id="challenge-controls">
+                  <button class="button button-outline" id="replace-challenge" type="button">Generate AI replacement</button>
+                  <button class="button button-outline" id="skip-challenge" type="button">Skip challenge</button>
+                </div>
+              </details>
               <div class="discussion-notes hidden" id="discussion-notes">
                 <label for="discussion-note">Discussion notes <span>(optional)</span></label>
                 <textarea id="discussion-note" rows="2" maxlength="500" placeholder="What did the group discuss?"></textarea>

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171433">
   <meta name="referrer" content="no-referrer">
-  <title>StoryBridge Studio - Player Adventure</title>
+  <title>StoryBridge Play - Player Adventure</title>
   <link rel="icon" type="image/svg+xml" href="storybridge-mark.svg">
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -15,7 +15,7 @@
 </head>
 <body class="child-body dark-theme">
   <header class="topbar child-topbar">
-    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>StoryBridge Studio</small></span></a>
+    <a class="brand" href="index.html"><img class="brand-mark" src="storybridge-mark.svg" alt="" aria-hidden="true"><span>StoryBridge<small>StoryBridge Play</small></span></a>
     <div class="timer" aria-label="Adventure timer"><span class="timer-dot" id="timer-dot"></span><strong id="timer-display">30:00</strong><span id="timer-caption">to play</span></div>
   </header>
   <main class="child-main">
@@ -64,6 +64,12 @@
                 <h3>Discussion notes</h3>
                 <p id="player-discussion-note"></p>
               </div>
+            </section>
+            <section class="activity-card hidden" id="child-challenge" aria-labelledby="child-challenge-title">
+              <h2 id="child-challenge-title">Chapter challenge</h2>
+              <p id="child-challenge-question"></p>
+              <div class="challenge-options" id="child-challenge-options"></div>
+              <p class="challenge-status" id="child-challenge-status" role="status" aria-live="polite"></p>
             </section>
             <p class="choice-guidance" id="child-choice-guidance" role="status" aria-live="polite"></p>
             <div id="child-choice-area" class="child-choices"></div>

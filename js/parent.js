@@ -27,6 +27,11 @@
   var discussionWriteVersion = 0;
   var updatingStory = false;
   var signingOut = false;
+  var challengeControlBusy = false;
+  var challengeWriteVersion = 0;
+  var challengeAttempts = new Map();
+  var challengeGenerationError = "";
+  var challengeGenerationErrorId = "";
 
   function discussionKey(sessionId, chapter) {
     return sessionId + ":" + chapter;
@@ -274,6 +279,15 @@
     return count;
   }
 
+  function getChallengeCount(chapterCount) {
+    var value = $("challenge-count-input").value.trim();
+    var count = Number(value);
+    if (!value || !Number.isSafeInteger(count) || count < 0 || count >= chapterCount) {
+      throw new Error("Choose a whole number of challenges from 0 to " + (chapterCount - 1) + ".");
+    }
+    return count;
+  }
+
   function updateDuration() {
     var count = Number($("chapter-count-input").value);
     if (!Number.isSafeInteger(count) || count < 1 || count > maximumChapterCount) {
@@ -283,8 +297,9 @@
       return;
     }
     var minutes = count * 3;
+    $("challenge-count-input").max = String(count - 1);
     $("duration-title").textContent = "A " + minutes + "-minute Adventure";
-    $("duration-detail").textContent = count + " story moments, each with three active minutes.";
+    $("duration-detail").textContent = count + " story moments, each with three active minutes. Challenges pause the timer.";
     $("duration-total").textContent = "~" + minutes + " min";
   }
 
@@ -312,6 +327,8 @@
       audience: $("story-audience").value,
       tone: $("story-tone").value,
       chapter_count: count,
+      challenge_count: getChallengeCount(count),
+      challenge_source: $("challenge-source").value,
       participant_count: participantCount === undefined ? participants.length : participantCount,
       chapter: 0,
       last_choice_index: null,
@@ -392,13 +409,17 @@
       hero_gender: firstGenderInput ? firstGenderInput.value : currentSession.hero_gender,
       concept: $("concept").value.trim() || window.StoryBridge.defaultConcept,
       audience: $("story-audience").value,
-      tone: $("story-tone").value
+      tone: $("story-tone").value,
+      challenge_count: Number($("challenge-count-input").value),
+      challenge_source: $("challenge-source").value
     });
     var changed = draft.hero !== currentSession.hero || draft.concept !== currentSession.concept ||
       draft.hero_gender !== currentSession.hero_gender || draft.audience !== currentSession.audience ||
-      draft.tone !== currentSession.tone;
+      draft.tone !== currentSession.tone || draft.challenge_count !== currentSession.challenge_count ||
+      draft.challenge_source !== (currentSession.challenge_source || "builtin");
     if (changed) {
       draft.generated_story = null;
+      draft.challenge = null;
       draft.isDraft = true;
       $("preview-generation-note").textContent = "Draft preview. Select Update Story to generate the revised AI adventure.";
     } else {
@@ -421,6 +442,44 @@
     $("preview-title").textContent = window.StoryBridge.chapterTitle(story, index);
     $("preview-copy").textContent = window.StoryBridge.sceneText(story);
     $("preview-activity").textContent = window.StoryBridge.chapterActivity(story);
+    var challenge = story.challenge;
+    var challengePreview = $("preview-challenge");
+    challengePreview.classList.toggle("hidden", !challenge || story.ended);
+    $("preview-challenge-options").replaceChildren();
+    if (challenge && !story.ended) {
+      if (challengePreview.dataset.challengeId !== challenge.id) {
+        challengePreview.open = false;
+        challengePreview.dataset.challengeId = challenge.id;
+      }
+      var validChallenge = typeof challenge.id === "string" && typeof challenge.question === "string" &&
+        Array.isArray(challenge.options) && challenge.options.length === 3 &&
+        challenge.options.every(function (option) { return typeof option === "string"; });
+      var generating = challenge.status === "pending" || challenge.status === "generating";
+      var failed = challenge.status === "failed";
+      var skipped = challenge.status === "skipped";
+      $("preview-challenge-question").textContent = validChallenge ? challenge.question :
+        skipped ? "The Game Master skipped this challenge." :
+        generating ? "Preparing a story-inspired challenge..." :
+        failed ? "The AI challenge couldn't be generated." : "This challenge couldn't be displayed.";
+      if (validChallenge) challenge.options.forEach(function (option) {
+        var item = document.createElement("li");
+        item.textContent = option;
+        $("preview-challenge-options").appendChild(item);
+      });
+      $("preview-challenge-status").textContent = skipped ? "Skipped." :
+        failed ? "Generate a replacement or skip." :
+        generating ? "Preparing; the timer is paused." :
+        !validChallenge ? "Generate a replacement or skip." :
+        story.challenge_solved ? (story.choice_override ? "Solved. The timer was unlocked early." :
+          "Solved. The story choice still follows the timer.") :
+          participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + " answers on their player page; timer paused.";
+      if (challengeGenerationErrorId === challenge.id && challengeGenerationError && generating) {
+        $("preview-challenge-status").textContent = challengeGenerationError;
+      }
+      $("challenge-controls").classList.toggle("hidden", Boolean(story.challenge_solved));
+      $("replace-challenge").disabled = challengeControlBusy || endingSession || updatingStory;
+      $("skip-challenge").disabled = challengeControlBusy || endingSession || updatingStory;
+    }
     renderDiscussionNotes(story);
     $("preview-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds) + " adventure";
     $("preview-progress").style.width = ((index + 1) / count * 100) + "%";
@@ -573,7 +632,8 @@
     $("toggle-timer").textContent = currentSession.ended ?
       (currentSession.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
       waitingForReady ? "Waiting for everyone" :
-      currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") : "Pause timer";
+      currentSession.paused ? (currentSession.started ? "Resume timer" : "Start timer") :
+      window.StoryBridge.hasPendingChallenge(currentSession) ? "Pause after challenge" : "Pause timer";
     $("toggle-timer").disabled = Boolean(currentSession.ended || timerAtZeroSync || waitingForReady);
     $("start-early").classList.toggle("hidden", !waitingForReady || currentSession.ended);
     $("start-early").disabled = Boolean(endingSession || timerAtZeroSync);
@@ -605,6 +665,12 @@
 
   function showSession(story) {
     currentSession = story;
+    if (story.challenge && story.challenge.id === challengeGenerationErrorId &&
+        (story.challenge.status === "ready" || story.challenge_solved)) {
+      if ($("studio-message").textContent === challengeGenerationError) setMessage("studio-message", "");
+      challengeGenerationError = "";
+      challengeGenerationErrorId = "";
+    }
     updateParticipantFields();
     $("session-controls").classList.remove("hidden");
     $("update-session").disabled = false;
@@ -615,22 +681,89 @@
       " · " + participantNameForSlot(window.StoryBridge.activeTurnSlot(story)) + "'s turn" : "";
     $("session-status").textContent = (story.ended ?
       (story.ended_by_parent ? "Ended by Game Master" : "Adventure complete") :
-      story.started ? (story.paused ? "Adventure paused" : "Adventure in progress") : "Ready to begin") + turnLabel;
+      story.started ? (story.paused ? "Adventure paused" :
+        window.StoryBridge.hasPendingChallenge(story) ? "Timer paused for challenge" : "Adventure in progress") : "Ready to begin") + turnLabel;
     $("parent-clock").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
     $("toggle-timer").textContent = story.ended ?
       (story.ended_by_parent ? "Adventure ended" : "Adventure complete") :
-      story.paused ? (story.started ? "Resume timer" : "Start timer") : "Pause timer";
+      story.paused ? (story.started ? "Resume timer" : "Start timer") :
+      window.StoryBridge.hasPendingChallenge(story) ? "Pause after challenge" : "Pause timer";
     $("toggle-timer").disabled = Boolean(story.ended || timerAtZeroSync);
     $("update-session").disabled = Boolean(story.ended_by_parent);
     $("unlock-choice").textContent = story.choice_override ? "Choice Unlocked" : "Unlock Next Choice";
     $("unlock-choice").title = story.started ?
-      "Unlock this choice once; the next choice will be due after another three active minutes." :
+      "Unlock the timer early; any chapter challenge must still be solved." :
       "Start the timer before unlocking an early choice.";
     $("unlock-choice").disabled = Boolean(!story.started || story.ended ||
       Number(story.chapter) >= window.StoryBridge.chapterCount(story) - 1 ||
-      story.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(story));
+      story.choice_override || timerAtZeroSync || window.StoryBridge.secondsUntilNextChoice(story) === 0);
     renderParticipantReadiness();
     previewDraft();
+    maybeGenerateChallenge(story);
+  }
+
+  async function maybeGenerateChallenge(session) {
+    var challenge = session && session.challenge;
+    if (!challenge || session.ended || session.challenge_solved || challenge.source !== "ai" ||
+        typeof challenge.id !== "string") return;
+    var lastAttempt = challengeAttempts.get(challenge.id);
+    var expired = challenge.status === "generating" &&
+      Date.now() - Date.parse(challenge.generation_started_at || "") >= 180000;
+    if (!(challenge.status === "pending" && !lastAttempt) &&
+        !(expired && (!lastAttempt || Date.now() - lastAttempt >= 180000))) return;
+    challengeAttempts.set(challenge.id, Date.now());
+    try {
+      var result = await client.functions.invoke("story-ai", {
+        body: { action: "generate_challenge", session_id: session.id, challenge_id: challenge.id }
+      });
+      if (result.error) throw new Error(await edgeErrorMessage(result.error));
+      if (!result.data || typeof result.data.claimed !== "boolean") {
+        throw new Error("The AI service returned an invalid challenge confirmation.");
+      }
+      if (currentSession && currentSession.id === session.id && currentSession.challenge &&
+          currentSession.challenge.id === challenge.id) {
+        challengeGenerationError = "";
+        challengeGenerationErrorId = "";
+        await pollSession();
+      }
+    } catch (error) {
+      if (currentSession && currentSession.id === session.id && currentSession.challenge &&
+          currentSession.challenge.id === challenge.id) {
+        challengeGenerationErrorId = challenge.id;
+        challengeGenerationError = "AI challenge failed: " + error.message + " Generate a replacement or skip.";
+        setMessage("studio-message", challengeGenerationError);
+        previewDraft();
+      }
+    }
+  }
+
+  async function manageChallenge(action) {
+    if (!currentSession || !currentSession.challenge || currentSession.challenge_solved ||
+        challengeControlBusy || endingSession || updatingStory) return;
+    if (action === "skip" && !window.confirm("Skip this challenge? The timer resumes unless the adventure is manually paused.")) return;
+    var sessionId = currentSession.id;
+    var challengeId = currentSession.challenge.id;
+    challengeControlBusy = true;
+    previewDraft();
+    try {
+      var result = await client.rpc("parent_manage_challenge", {
+        p_session_id: sessionId, p_challenge_id: challengeId, p_action: action
+      });
+      if (result.error) throw result.error;
+      if (!result.data || !result.data.challenge) throw new Error("Invalid challenge confirmation.");
+      if (!currentSession || currentSession.id !== sessionId) return;
+      challengeWriteVersion += 1;
+      challengeGenerationError = "";
+      challengeGenerationErrorId = "";
+      showSession(result.data);
+      tickLocalTimer();
+      setMessage("studio-message", action === "skip" ? "Challenge skipped." : "Creating an AI replacement.", true);
+    } catch (error) {
+      setMessage("studio-message", "Couldn't update the challenge: " + error.message);
+    } finally {
+      challengeControlBusy = false;
+      if (currentSession) previewDraft();
+    }
   }
 
   function stopLocalTimer() {
@@ -642,7 +775,8 @@
 
   function tickLocalTimer() {
     stopLocalTimer();
-    if (!currentSession || currentSession.paused || currentSession.ended) return;
+    if (!currentSession || currentSession.paused || currentSession.ended ||
+        window.StoryBridge.hasPendingChallenge(currentSession)) return;
     localTimer = window.setInterval(function () {
       if (!currentSession) {
         stopLocalTimer();
@@ -717,9 +851,10 @@
   }
 
   async function pollSession() {
-    if (!currentSession || document.hidden || endingSession) return;
+    if (!currentSession || document.hidden || endingSession || updatingStory) return;
     var sessionId = currentSession.id;
     var notesVersion = discussionWriteVersion;
+    var challengeVersion = challengeWriteVersion;
     var result;
     try {
       result = await client.from("adventure_sessions").select("*").eq("id", currentSession.id).maybeSingle();
@@ -731,22 +866,25 @@
       setMessage("studio-message", "Couldn't refresh session: " + result.error.message);
       return;
     }
-    if (endingSession || !currentSession || currentSession.id !== sessionId) return;
+    if (endingSession || updatingStory || !currentSession || currentSession.id !== sessionId) return;
     if (!result.data) return;
+    if (challengeVersion !== challengeWriteVersion) return;
     var previousSession = currentSession;
     var timerModeChanged = result.data.paused !== previousSession.paused ||
       result.data.started !== previousSession.started;
+    var challengeHoldChanged = window.StoryBridge.hasPendingChallenge(result.data) !==
+      window.StoryBridge.hasPendingChallenge(previousSession);
     var sessionEnded = result.data.ended !== previousSession.ended;
     var localRemaining = previousSession.remaining_seconds;
     if (notesVersion !== discussionWriteVersion) {
       result.data.discussion_notes = previousSession.discussion_notes;
     }
     currentSession = result.data;
-    if (!timerModeChanged && !currentSession.paused && !currentSession.ended) {
+    if (!timerModeChanged && !challengeHoldChanged && !currentSession.paused && !currentSession.ended) {
       currentSession.remaining_seconds = Math.min(localRemaining, currentSession.remaining_seconds);
     }
     showSession(currentSession);
-    if (timerModeChanged || sessionEnded) tickLocalTimer();
+    if (timerModeChanged || sessionEnded || challengeHoldChanged) tickLocalTimer();
     await refreshParticipantReadiness(sessionId);
   }
 
@@ -856,6 +994,8 @@
         audience: values.audience,
         tone: values.tone,
         chapter_count: values.chapter_count,
+        challenge_count: values.challenge_count,
+        challenge_source: values.challenge_source,
         participant_count: values.participant_count,
         generated_story: generatedStory,
         chapter: 0,
@@ -946,7 +1086,12 @@
       var result;
       result = await client.from("adventure_sessions").update(update).eq("id", currentSession.id).select("*").single();
       if (result.error) throw result.error;
-      showSession(result.data);
+      var refreshed = await client.from("adventure_sessions").select("*").eq("id", sessionId).single();
+      if (refreshed.error || !refreshed.data) {
+        throw new Error("The story was saved, but its latest challenge couldn't be loaded. Refresh the session.");
+      }
+      if (endingSession || !currentSession || currentSession.id !== sessionId) return;
+      showSession(refreshed.data);
       stopLocalTimer();
       try {
         await removeImages(previousImagePaths, currentSession.id);
@@ -1015,7 +1160,7 @@
   async function unlockNextChoice() {
     if (!currentSession || !currentSession.started || currentSession.ended || endingSession ||
         Number(currentSession.chapter) >= window.StoryBridge.chapterCount(currentSession) - 1 ||
-        currentSession.choice_override || timerAtZeroSync || window.StoryBridge.canChoose(currentSession)) return;
+        currentSession.choice_override || timerAtZeroSync || window.StoryBridge.secondsUntilNextChoice(currentSession) === 0) return;
     var sessionId = currentSession.id;
     $("unlock-choice").disabled = true;
     setMessage("studio-message", "Unlocking the next choice...");
@@ -1237,6 +1382,10 @@
     $("player-mode").focus();
   });
   $("chapter-count-input").addEventListener("input", updateDuration);
+  $("challenge-count-input").addEventListener("input", previewDraft);
+  $("challenge-source").addEventListener("change", previewDraft);
+  $("replace-challenge").addEventListener("click", function () { manageChallenge("replace"); });
+  $("skip-challenge").addEventListener("click", function () { manageChallenge("skip"); });
   updateParticipantFields();
   updateDuration();
   init();

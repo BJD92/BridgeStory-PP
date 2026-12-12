@@ -150,6 +150,9 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .preview-generation-note { color: #f0d98f; font-size: 10px; line-height: 1.4; margin: 8px 0 0; }
 .preview-activity { margin-top: 10px; padding: 9px 10px; border: 1px solid #ffffff20; border-radius: 10px; background: #ffffff0b; color: #f0dfab; font-size: 10px; }
 .preview-activity p { color: #e2e8e2; line-height: 1.45; margin: 4px 0 0; }
+.preview-activity summary { cursor: pointer; }
+.preview-activity summary span { color: #e2e8e2; }
+.preview-activity ol { display: flex; flex-wrap: wrap; gap: 3px 20px; margin: 4px 0 0; padding-left: 20px; color: #e2e8e2; }
 .discussion-notes { margin-top: 9px; }
 .discussion-notes label { display: block; color: #ffe18c; font-size: 11px; font-weight: 700; }
 .discussion-notes label span { font-weight: 400; }
@@ -194,6 +197,9 @@ textarea { min-height: 105px; resize: vertical; line-height: 1.5; }
 .activity-card { max-width: 760px; margin-top: 20px; padding: 17px 19px; border: 1px solid #e6e5d9; border-radius: 17px; background: #f6f5eb; }
 .activity-card h2 { color: #6d704d; font-size: 14px; margin: 0 0 6px; }
 .activity-card p { color: #4c594a; font-size: 14px; line-height: 1.6; margin: 0; }
+.challenge-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+.challenge-options .child-choice { min-height: 48px; }
+.activity-card .challenge-status { margin-top: 10px; font-weight: 700; }
 .choice-guidance { color: #98732f; font-size: 12px; line-height: 1.5; font-weight: 750; margin: 14px 0 0; }
 .child-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 23px; }
 .child-choice { min-height: 69px; padding: 14px 17px; text-align: left; display: flex; gap: 12px; align-items: center; color: #344a3c; background: #f5f8ee; border: 2px solid #e7ecdf; border-radius: 17px; font-weight: 750; font-size: 14px; line-height: 1.35; transition: transform .15s, border-color .15s, background .15s; }

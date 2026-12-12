@@ -11,6 +11,12 @@
   var poller = null;
   var lastSync = 0;
   var busy = false;
+  var challengeBusy = false;
+  var challengeFeedback = "";
+  var challengeFeedbackId = "";
+  var challengeWriteVersion = 0;
+  var challengeAttempts = new Map();
+  var challengeGenerationErrorId = "";
   var timerAtZeroSync = false;
 
   function showMessage(title, message) {
@@ -68,6 +74,109 @@
     });
   }
 
+  function renderChallenge() {
+    var section = $("child-challenge");
+    var challenge = story.challenge;
+    var visible = Boolean(story.started && !story.ended && challenge != null);
+    section.classList.toggle("hidden", !visible);
+    if (!visible) return;
+    var options = $("child-challenge-options");
+    options.replaceChildren();
+    if (challenge && challenge.status === "skipped") {
+      $("child-challenge-question").textContent = "Your Game Master skipped this challenge.";
+      $("child-challenge-status").textContent = "Continue the story when the choice is ready.";
+      return;
+    }
+    if (challenge && (challenge.status === "pending" || challenge.status === "generating" || challenge.status === "failed")) {
+      $("child-challenge-question").textContent = challenge.status === "failed" ?
+        "This challenge couldn't be created." : "Your story challenge is being created...";
+      $("child-challenge-status").textContent = challenge.status === "failed" || challengeGenerationErrorId === challenge.id ?
+        "Ask your Game Master to generate a replacement or skip it. The timer is paused." :
+        "The timer is paused while you wait.";
+      return;
+    }
+    if (!challenge || typeof challenge.id !== "string" || typeof challenge.question !== "string" ||
+        !Array.isArray(challenge.options) || challenge.options.length !== 3 ||
+        challenge.options.some(function (option) { return typeof option !== "string"; })) {
+      $("child-challenge-question").textContent = "This challenge couldn't be displayed.";
+      $("child-challenge-status").textContent = "Ask your Game Master for help.";
+      return;
+    }
+    if (challengeFeedbackId !== challenge.id) {
+      challengeFeedback = "";
+      challengeFeedbackId = challenge.id;
+    }
+    $("child-challenge-question").textContent = challenge.question;
+    $("child-challenge-status").textContent = story.challenge_solved ?
+      (story.choice_override ? "Challenge solved! Your Game Master unlocked the timer." :
+        "Challenge solved! The story choice still follows the adventure timer.") :
+      story.is_my_turn === false ?
+        "It's " + (story.active_turn_label || "another player") + "'s turn to answer." :
+        challengeBusy ? "Checking your answer..." :
+          challengeFeedback || "Choose an answer. You can try again if needed.";
+    challenge.options.forEach(function (option, index) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "child-choice";
+      button.textContent = option;
+      button.disabled = Boolean(busy || challengeBusy || timerAtZeroSync ||
+        story.challenge_solved || story.is_my_turn === false);
+      button.addEventListener("click", function () { answerChallenge(index); });
+      options.appendChild(button);
+    });
+  }
+
+  async function answerChallenge(index) {
+    if (!story || !story.started || story.ended || story.is_my_turn === false ||
+        !window.StoryBridge.hasPendingChallenge(story) || busy || challengeBusy || timerAtZeroSync) return;
+    var chapter = Number(story.chapter);
+    var challengeId = story.challenge.id;
+    if (typeof challengeId !== "string") return;
+    var requestConnection = connection;
+    challengeBusy = true;
+    render();
+    var result;
+    try {
+      result = await client.rpc("child_answer_challenge", {
+        p_token: token,
+        p_connection: requestConnection,
+        p_chapter: chapter,
+        p_challenge_id: challengeId,
+        p_answer_index: index
+      });
+    } catch (error) {
+      challengeBusy = false;
+      render();
+      window.StoryBridge.toast("Couldn't check your answer: " + error.message);
+      return;
+    }
+    challengeBusy = false;
+    if (connectionBlocked || requestConnection !== connection) return;
+    if (result.error) {
+      if (connectionError(result.error)) return;
+      render();
+      window.StoryBridge.toast("Couldn't check your answer: " + result.error.message);
+      return;
+    }
+    if (!result.data || typeof result.data.correct !== "boolean" ||
+        Number(result.data.chapter) !== chapter || result.data.challenge_id !== challengeId) {
+      render();
+      window.StoryBridge.toast("The server returned an invalid answer confirmation.");
+      return;
+    }
+    if (!story || Number(story.chapter) !== chapter || !story.challenge || story.challenge.id !== challengeId) return;
+    challengeFeedbackId = challengeId;
+    if (result.data.correct) {
+      story.challenge_solved = true;
+      challengeWriteVersion += 1;
+      challengeFeedback = "";
+      if (!story.paused && !story.ended) startLocalTimer();
+    } else {
+      challengeFeedback = "Not quite. Try another answer.";
+    }
+    render();
+  }
+
   function render() {
     if (!story) return;
     var adultAudience = story.audience === "adult";
@@ -98,13 +207,17 @@
         "Your adventure is ready. Start the timer when your group is ready." :
         "Your story is waiting. Tap below to start the adventure timer and begin together.";
       $("child-start").textContent = adultAudience ? "Start the Adventure" : "✨  Start the Adventure  ✨";
-      $("start-note").textContent = adultAudience ? "The timer begins when you start" : "The timer begins when you tap";
+      $("start-note").textContent = window.StoryBridge.hasPendingChallenge(story) ?
+        "The timer starts after the challenge is solved or skipped" :
+        adultAudience ? "The timer begins when you start" : "The timer begins when you tap";
     }
     $("child-start").disabled = Boolean(story.ended || busy || timerAtZeroSync ||
       (waitingForGroup && story.participant_ready));
     $("timer-display").textContent = window.StoryBridge.formatTime(story.remaining_seconds);
-    $("timer-caption").textContent = story.ended ? "ended" : story.started ? "left" : "to play";
-    $("timer-dot").style.background = story.paused || !story.started ? "#d7ad55" : "#62a77b";
+    $("timer-caption").textContent = story.ended ? "ended" : !story.started ? "to play" :
+      story.paused ? "paused" : window.StoryBridge.hasPendingChallenge(story) ? "paused for challenge" : "left";
+    $("timer-dot").style.background = story.paused || !story.started ||
+      window.StoryBridge.hasPendingChallenge(story) ? "#d7ad55" : "#62a77b";
     $("chapter-count").textContent = "CHAPTER " + (chapter + 1) + " OF " + count;
     $("child-progress").style.width = ((chapter + 1) / count * 100) + "%";
     document.querySelector(".quest-progress .track").setAttribute("aria-valuenow", chapter + 1);
@@ -116,6 +229,8 @@
     $("child-title").textContent = window.StoryBridge.chapterTitle(story, chapter);
     $("child-narrative").textContent = window.StoryBridge.sceneText(story);
     $("child-activity").textContent = window.StoryBridge.chapterActivity(story);
+    renderChallenge();
+    maybeGenerateChallenge(story);
     var note = window.StoryBridge.discussionNote(story, chapter);
     $("player-discussion-note").textContent = note;
     $("player-discussion-notes").classList.toggle("hidden", !note.trim());
@@ -123,7 +238,8 @@
     $("read-aloud").textContent = adultAudience ? "🔊  Read aloud" : "🔊  Read to me";
     $("child-pause").textContent = story.ended ?
       (story.ended_by_parent ? "Ended by Game Master" : "✓  Complete") :
-      story.paused ? (story.started ? "▶  Resume" : "▶  Start") : "Ⅱ  Pause";
+      story.paused ? (story.started ? "▶  Resume" : "▶  Start") :
+      window.StoryBridge.hasPendingChallenge(story) ? "Ⅱ  Pause after challenge" : "Ⅱ  Pause";
     $("child-pause").disabled = Boolean(story.ended || busy || timerAtZeroSync);
     $("child-choice-area").replaceChildren();
     $("ending-area").replaceChildren();
@@ -172,6 +288,7 @@
   async function refresh() {
     if (document.hidden || !token || connectionBlocked) return;
     var requestConnection = connection;
+    var challengeVersion = challengeWriteVersion;
     var result = await client.rpc("get_child_adventure", { p_token: token, p_connection: requestConnection });
     if (connectionBlocked || requestConnection !== connection) return;
     if (result.error) {
@@ -181,6 +298,12 @@
     }
     if (result.data) {
       var incoming = result.data;
+      maybeGenerateChallenge(incoming);
+      if (story && challengeVersion !== challengeWriteVersion &&
+          incoming.chapter === story.chapter && incoming.challenge && story.challenge &&
+          incoming.challenge.id === story.challenge.id && story.challenge_solved) {
+        incoming.challenge_solved = true;
+      }
       if (!story) {
         story = incoming;
         render();
@@ -190,6 +313,8 @@
       }
 
       var timerModeChanged = incoming.paused !== story.paused || incoming.started !== story.started;
+      var challengeHoldChanged = window.StoryBridge.hasPendingChallenge(incoming) !==
+        window.StoryBridge.hasPendingChallenge(story);
       var storyChanged = incoming.chapter !== story.chapter || incoming.ended !== story.ended ||
         incoming.ended_by_parent !== story.ended_by_parent ||
         incoming.choice_override !== story.choice_override ||
@@ -201,18 +326,51 @@
         incoming.hero !== story.hero || incoming.hero_gender !== story.hero_gender ||
         incoming.concept !== story.concept ||
         incoming.tone !== story.tone || incoming.last_choice_index !== story.last_choice_index ||
+        incoming.challenge_solved !== story.challenge_solved ||
+        JSON.stringify(incoming.challenge) !== JSON.stringify(story.challenge) ||
         JSON.stringify(incoming.discussion_notes) !== JSON.stringify(story.discussion_notes) ||
         JSON.stringify(incoming.generated_story) !== JSON.stringify(story.generated_story);
       if (timerModeChanged || storyChanged || !$("child-message").classList.contains("hidden") ||
           (incoming.paused && incoming.remaining_seconds !== story.remaining_seconds)) {
         var localRemaining = story.remaining_seconds;
         story = incoming;
-        if (!timerModeChanged && !incoming.paused && !incoming.ended) {
+        if (!timerModeChanged && !challengeHoldChanged && !incoming.paused && !incoming.ended) {
           story.remaining_seconds = Math.min(localRemaining, incoming.remaining_seconds);
         }
         render();
         if (!story.paused && !story.ended) startLocalTimer();
         else stopLocalTimer();
+      }
+    }
+  }
+
+  async function maybeGenerateChallenge(session) {
+    var challenge = session && session.challenge;
+    if (!challenge || session.ended || session.challenge_solved || session.is_my_turn === false ||
+        challenge.source !== "ai" || typeof challenge.id !== "string") return;
+    var lastAttempt = challengeAttempts.get(challenge.id);
+    var expired = challenge.status === "generating" &&
+      Date.now() - Date.parse(challenge.generation_started_at || "") >= 180000;
+    if (!(challenge.status === "pending" && !lastAttempt) &&
+        !(expired && (!lastAttempt || Date.now() - lastAttempt >= 180000))) return;
+    challengeAttempts.set(challenge.id, Date.now());
+    try {
+      var result = await client.functions.invoke("story-ai", {
+        body: {
+          action: "generate_challenge", session_id: session.id, challenge_id: challenge.id,
+          token: token, connection: connection
+        }
+      });
+      if (result.error) throw result.error;
+      if (!result.data || typeof result.data.claimed !== "boolean") {
+        throw new Error("Invalid challenge confirmation.");
+      }
+      challengeGenerationErrorId = "";
+      await refresh();
+    } catch (error) {
+      if (story && story.id === session.id && story.challenge && story.challenge.id === challenge.id) {
+        challengeGenerationErrorId = challenge.id;
+        renderChallenge();
       }
     }
   }
@@ -226,9 +384,11 @@
 
   function startLocalTimer() {
     stopLocalTimer();
+    if (!story || !story.started || story.paused || story.ended ||
+        window.StoryBridge.hasPendingChallenge(story)) return;
     timer = window.setInterval(function () {
       if (document.hidden) return;
-      if (!story || story.paused || story.ended) {
+      if (!story || story.paused || story.ended || window.StoryBridge.hasPendingChallenge(story)) {
         stopLocalTimer();
         return;
       }
@@ -256,6 +416,7 @@
     lastSync = Date.now();
     var result;
     var requestConnection = connection;
+    var challengeVersion = challengeWriteVersion;
     try {
       result = await client.rpc("set_child_timer", {
         p_token: token,
@@ -274,6 +435,11 @@
       return false;
     }
     else if (result.data) {
+      if (story && challengeVersion !== challengeWriteVersion &&
+          result.data.chapter === story.chapter && result.data.challenge && story.challenge &&
+          result.data.challenge.id === story.challenge.id && story.challenge_solved) {
+        result.data.challenge_solved = true;
+      }
       story = applyParticipantTurn(result.data);
       render();
       if (!story.paused && !story.ended) startLocalTimer();
@@ -385,7 +551,12 @@
     }
     window.speechSynthesis.cancel();
     var activityLead = story && story.audience === "adult" ? "Discuss at the table: " : "Try this together: ";
-    var utterance = new SpeechSynthesisUtterance($("child-narrative").textContent + " " + activityLead + $("child-activity").textContent);
+    var text = $("child-narrative").textContent + " " + activityLead + $("child-activity").textContent;
+    if (story && story.started && !story.ended && story.challenge &&
+        typeof story.challenge.question === "string" && Array.isArray(story.challenge.options)) {
+      text += " Chapter challenge: " + story.challenge.question + " Options: " + story.challenge.options.join(". ");
+    }
+    var utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.9;
     utterance.pitch = 1.05;
     window.speechSynthesis.speak(utterance);
